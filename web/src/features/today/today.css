@@ -92,8 +92,9 @@
   color: var(--accent-2-text);
   overflow-wrap: anywhere;
 }
+/* Reply promises at risk need a person: the attention red, not an error's. */
 .today-tile__line--danger {
-  color: var(--danger);
+  color: var(--attention-text);
 }
 .today-tile--accent {
   background: var(--brand-gradient);
@@ -133,6 +134,10 @@
 .card.today-card {
   padding: 0;
   overflow: hidden;
+}
+/* Someone is waiting: an attention edge on the card, never on its empty state. */
+.card.today-needs:has(.today-list) {
+  box-shadow: inset 3px 0 0 var(--attention), var(--shadow);
 }
 .card.today-card .card__title {
   margin: 0;
@@ -228,9 +233,10 @@
   background: var(--warning-50);
   color: var(--warning);
 }
+/* An overdue reply clock needs a person now. */
 .today-chip--danger {
-  background: var(--danger-50);
-  color: var(--danger);
+  background: var(--attention-50);
+  color: var(--attention-text);
 }
 
 /* Callbacks today: the time, the patient and team, then the outcome buttons or the outcome. */
@@ -493,13 +499,13 @@
   box-shadow: none;
 }
 
-/* the accent dot on a new row */
+/* the attention dot on a row that arrived since the office closed */
 .today-dot {
   flex: none;
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--attention);
   align-self: center;
 }
 

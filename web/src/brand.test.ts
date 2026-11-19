@@ -139,6 +139,12 @@ const TOKEN_KINDS: Record<string, TokenKind> = {
   '--surface': 'ground',
   '--surface-2': 'ground',
   '--sidebar-bg': 'ground',
+  '--sidebar-hover': 'ground',
+  '--sidebar-active': 'ground',
+  '--sidebar-border': 'border',
+  '--sidebar-text': 'text',
+  '--sidebar-muted': 'text',
+  '--sidebar-marker': 'fill',
   '--qr-ground': 'ground',
   '--border': 'border',
   '--border-field': 'border',
@@ -147,12 +153,14 @@ const TOKEN_KINDS: Record<string, TokenKind> = {
   '--muted': 'text',
   '--accent-text': 'text',
   '--accent-2-text': 'text',
+  '--attention-text': 'text',
   '--on-accent': 'text',
   '--accent': 'fill',
   '--accent-2': 'fill',
   '--danger': 'fill',
   '--warning': 'fill',
   '--success': 'fill',
+  '--attention': 'fill',
   '--series-1': 'fill',
   '--series-2': 'fill',
   '--series-3': 'fill',
@@ -166,6 +174,7 @@ const TOKEN_KINDS: Record<string, TokenKind> = {
   '--danger-50': 'tint',
   '--warning-50': 'tint',
   '--success-50': 'tint',
+  '--attention-50': 'tint',
   '--radius': 'other',
   '--radius-sm': 'other',
   '--shadow': 'other',
@@ -177,7 +186,7 @@ const TOKEN_KINDS: Record<string, TokenKind> = {
 };
 
 /** What `color:` may take (FD-86's plan): the text tokens, the status colours, the series (legend swatches), and the keywords. */
-const TEXT_COLOURS = new Set(['--text', '--muted', '--accent-text', '--accent-2-text', '--on-accent', '--danger', '--warning', '--success']);
+const TEXT_COLOURS = new Set(['--text', '--muted', '--accent-text', '--accent-2-text', '--attention-text', '--on-accent', '--danger', '--warning', '--success']);
 
 /**
  * An exception, with the reason. At most 10: a new one is a decision, not a habit. `file` is the end of a path under web/
@@ -226,18 +235,26 @@ export function pairingHits(css: string, file = ''): string[] {
 
 describe('brand kit (FD-97)', () => {
   it('every text token meets AA on every surface it sits on, in both themes', () => {
-    const surfaces = ['--bg', '--surface', '--surface-2', '--sidebar-bg'];
-    const tints = ['--accent-50', '--accent-2-50', '--danger-50', '--warning-50', '--success-50'];
+    const surfaces = ['--bg', '--surface', '--surface-2'];
+    const tints = ['--accent-50', '--accent-2-50', '--danger-50', '--warning-50', '--success-50', '--attention-50'];
+    // The navy sidebar re-points --text, --muted and --accent-text to these, on its own grounds (styles.css .sidebar).
+    const sidebarGrounds = ['--sidebar-bg', '--sidebar-hover', '--sidebar-active'];
     const pairs: Array<[string, string[]]> = [
       ['--text', [...surfaces, ...tints]],
       ['--muted', [...surfaces, ...tints]],
       // .big-number and .stat-tile--gold set this as text, on the surfaces.
       ['--accent-text', [...surfaces, '--accent-50']],
       ['--accent-2-text', ['--surface', '--accent-2-50']],
-      ['--on-accent', ['--accent', '--accent-2']],
-      ['--danger', ['--surface', '--danger-50']],
-      ['--warning', ['--surface', '--warning-50']],
-      ['--success', ['--surface', '--success-50']],
+      ['--on-accent', ['--accent', '--accent-2', '--attention']],
+      ['--attention-text', ['--bg', '--surface', '--attention-50']],
+      ['--sidebar-text', sidebarGrounds],
+      ['--sidebar-muted', sidebarGrounds],
+      // Sky is text only on the sidebar and its hover (the avatar's tint); on the active item it is the 3:1 bar.
+      ['--sidebar-marker', ['--sidebar-bg', '--sidebar-hover']],
+      // On the stone page too: notices and errors sit on --bg outside the cards.
+      ['--danger', ['--bg', '--surface', '--danger-50']],
+      ['--warning', ['--bg', '--surface', '--warning-50']],
+      ['--success', ['--bg', '--surface', '--success-50']],
     ];
     const low: string[] = [];
     for (const theme of ['light', 'dark'] as const) {
@@ -251,19 +268,40 @@ describe('brand kit (FD-97)', () => {
     expect(low).toEqual([]);
   });
 
+  it('the navy sidebar re-points the general tokens to its own', () => {
+    // Without these, --muted (#6b5c55) and friends would sit on navy, which no contrast pair above would see.
+    const sidebar = declarations(blockAt(css, '.sidebar').body);
+    expect(Object.fromEntries([...sidebar].filter(([name]) => !name.startsWith('--sidebar')))).toEqual({
+      '--text': 'var(--sidebar-text)',
+      '--muted': 'var(--sidebar-muted)',
+      '--surface': 'var(--sidebar-hover)',
+      '--surface-2': 'var(--sidebar-hover)',
+      '--border': 'var(--sidebar-border)',
+      '--border-field': 'var(--sidebar-muted)',
+      '--accent': 'var(--sidebar-marker)',
+      '--accent-50': 'var(--sidebar-hover)',
+      '--accent-text': 'var(--sidebar-marker)',
+      '--focus': 'var(--sidebar-marker)',
+    });
+  });
+
   it('the dark and system-dark blocks hold the same values', () => {
     expect(THEMES.dark.size).toBeGreaterThan(20);
     expect([...declarations(SYSTEM_DARK.body)]).toEqual([...THEMES.dark]);
   });
 
   it("the kit's colors are the brand tokens", () => {
-    expect(THEMES.light.get('--accent')).toBe('#1d5fd6');
-    expect(THEMES.light.get('--accent-2')).toBe('#0b7f99');
-    expect(THEMES.light.get('--danger')).toBe('#c0392b');
-    expect(THEMES.dark.get('--accent-text')).toBe('#6b9bff');
-    expect(THEMES.dark.get('--accent-2-text')).toBe('#2fb8d6');
-    expect(THEMES.light.get('--brand-gradient')).toBe('linear-gradient(150deg, #1d5fd6, #0b7f99)');
-    expect(THEMES.dark.get('--brand-gradient')).toBe('linear-gradient(150deg, #1d5fd6, #0b7f99)');
+    // The Aegean palette: navy, Aegean blue, sky, whitewash stone; red stays the status red.
+    expect(THEMES.light.get('--accent')).toBe('#006bbd');
+    expect(THEMES.light.get('--accent-2')).toBe('#284277');
+    expect(THEMES.light.get('--sidebar-bg')).toBe('#284277');
+    expect(THEMES.light.get('--sidebar-marker')).toBe('#81c8ee');
+    expect(THEMES.light.get('--bg')).toBe('#ede8e4');
+    expect(THEMES.light.get('--danger')).toBe('#bd3629');
+    expect(THEMES.dark.get('--bg')).toBe('#0b1220');
+    expect(THEMES.dark.get('--accent-text')).toBe('#81c8ee');
+    expect(THEMES.light.get('--brand-gradient')).toBe('linear-gradient(150deg, #284277, #006bbd)');
+    expect(THEMES.dark.get('--brand-gradient')).toBe('linear-gradient(150deg, #284277, #006bbd)');
   });
 
   it('every font and icon the app references exists, and none loads from another origin', () => {
