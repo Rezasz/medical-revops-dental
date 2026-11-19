@@ -2,10 +2,10 @@
 status: active
 phase: Live demo · WhatsApp (Baileys) on +971585655001 set and deployed, waiting on the QR link; Infobip parked
 next: link the demo WhatsApp (Baileys) from a dedicated phone, allowlist the testers, test; then the LIVE-SIM re-check
-tests: server 3396 | 3 todo · web 1070 · flows 20 (FD-166, 2026-11-19 16:27)
+tests: server 3397 | 3 todo · web 1070 · flows 20 (FD-167, 2026-11-19 20:19)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://medrev.qualibot.pro
-updated: 2026-11-19 18:32 +04
+updated: 2026-11-19 20:19 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -38,6 +38,10 @@ Prima's live app. Push to `origin` and deploy only on the user's go.**
     `CiSwT4Cqol06cEdvtdeMh` done in 60 s; `/api/health` ok; `/api/whatsapp/me` expects it (status `logged_out` until
     linked). Infobip SMS (16) off, Mock SMS (10) on again. Waiting on the user: the QR link, and the testers' numbers
     for the allowlist (the business number itself can't be a tester: a message from it to itself is dropped).
+  - **FD-167 merged 2026-11-19 20:19** (`613abaa`, not pushed, not deployed): the Patient privacy and Only what's needed cards,
+    review fixes in `4668d13`. Gate after the fixes: server 3397 | 3 todo, web 1070, flows 20. Deploying waits on the
+    user (mid-demo). Before or right after: re-run the test suites on the live model (L4, real-model spend). The cards
+    do not remediate TEC-009, PRV-001 or ENG-004 (review L3); leave those controls failed.
   - **Next steps, in order:**
     0. WhatsApp, when the user has a dedicated phone: they open Settings › Integrations › Channels › My WhatsApp, press
        Link, scan the QR from the phone (WhatsApp › Settings › Linked devices › Link a device); their testers' numbers
@@ -116,6 +120,8 @@ holds its review history and gate).
    recheck's failed controls); real providers one by one (an adapter and a connector each).
 
 ## Needs you
+- [x] 2026-11-19 19:46 · The user: turn the HIPAA readiness report (branch `docs/hipaa-readiness`, the same PDF as
+  `.agents/hipaa/2026-11-19/`) into the assistant's Guardrails page rules (not build or runtime rules).
 - [ ] 2026-11-19 · Infobip after the top-up ($6.00 USD balance seen; the key reads SMS logs but gets 403 on numbers and 10DLC
   registration): trial banner gone? 10DLC brand and campaign for +1 203 633 8965 registered? Your phone number(s) for
   the demo allowlist. OK to switch the live app's SMS from Mock SMS to Infobip? (recommendation: yes, once 10DLC is
@@ -381,12 +387,14 @@ The open ones. Closed items are in `docs/handoff-archive.md`, whose "Open in thi
 | FD-164 | D5: Spanish texters get the English intro | done | 2026-11-18 17:36 | 2026-11-18 17:57 |
 | FD-165 | The demo flows (e2e, Play the night) follow FD-162's offer-first rule | done | 2026-11-18 22:00 | 2026-11-18 22:30 |
 | FD-166 | The Aegean palette (navy sidebar, Aegean blue, stone) and the attention red for what needs a person | done | 2026-11-19 15:55 | 2026-11-19 16:27 |
+| FD-167 | HIPAA guardrail cards: Patient privacy, Only what's needed (from the 2026-11-19 readiness report) | done | 2026-11-19 19:49 | 2026-11-19 20:19 |
 
 ## Last commit
 `dd1092d` docs: add a proprietary license file for aban smart system llc; this docs commit follows it. Live runs
 `ef332d1` (deployed 2026-11-19 17:06). Closed material is in `docs/handoff-archive.md`.
 
 ## Decisions
+- 2026-11-19 19:46 · The user: the HIPAA report becomes assistant Guardrails cards (chosen over build or runtime rules). FD-167, reviewed, merged; review findings M1-M3, L1-L2 fixed; L3 noted.
 - Older decisions: `docs/handoff-archive.md` (moved up to 2026-11-19 15:16).
 - 2026-11-19 15:52 · The user asked for the Aegean palette with a matching red for what needs attention: built as
   FD-166 in-session (one whole-branch review, APPROVED, 3/3 plants), merged to main as `ef332d1`.
