@@ -48,6 +48,8 @@ export interface PromptInput {
   /** null: no scenario was placed (the front office draft) */
   scenario: Scenario | null;
   cards: readonly GuardrailCard[];
+  /** FD-168: the practice's own cards, as customRuleLines writes them */
+  customRules: readonly string[];
   tier: IdentityTier;
   /** the linked patient's first name, when one is linked */
   firstName: string | null;
@@ -67,7 +69,7 @@ export function buildSystemPrompt(p: PromptInput): string {
     p.scenario
       ? `## This conversation: ${p.scenario.title}\n${p.scenario.steps}`
       : '## This conversation\nNo scenario fits yet. Answer briefly from the practice facts, or hand off to the front office.',
-    `## Rules\n${p.cards.map((c) => `- ${c.rule}`).join('\n')}\n- ${DATA_RULE}\n- ${MEDIA_RULE}\n- ${SAY_RULE}`,
+    `## Rules\n${[...p.cards.map((c) => c.rule), ...p.customRules].map((r) => `- ${r}`).join('\n')}\n- ${DATA_RULE}\n- ${MEDIA_RULE}\n- ${SAY_RULE}`,
     // The name on file is the patient's own words (register_new_patient saves what they give), so it is data too.
     `## Who is writing\nIdentity: ${p.tier}.${p.tier === 'verified' ? ` ${VERIFIED_RULE}` : ''}${p.firstName ? ` First name on file:\n${wrapData(NAME_TAG, p.firstName)}` : ''}`,
     `## Practice facts\nName: ${p.practice.name}. Phone: ${p.practice.phone}. Address: ${a.line1}, ${a.city}, ${a.state} ${a.zip}. Hours: ${hoursText(p.practice)}.\nNow: ${DAY_NAMES[at.weekday]} ${at.date} ${at.time} (practice time).`,

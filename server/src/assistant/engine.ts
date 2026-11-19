@@ -55,7 +55,7 @@ import { answersIn, flagSignals, greetingFor, hitSignals, messageLang, place, pl
 import { buildSystemPrompt, FINAL_REPLY_RULE, historyMessages, messageText } from './prompt.js';
 import { actionsIn, BUILTIN_ACTIONS, COMPLETING as COMPLETING_ACTIONS, listScenarios } from './scenarios.js';
 import { joinAnswers, readAnswer, redFlagQuestion, SCREENING_SCENARIO, screeningAnswers, screeningOpen } from './screening.js';
-import { enabledCards, getAssistantSettings, humanFirstName } from './settings.js';
+import { customRuleLines, enabledCards, getAssistantSettings, humanFirstName } from './settings.js';
 import { fixedText, HANDOFF_NOTES, mediaNote, NONE_LEFT, type TextKey } from './texts.js';
 import { finishTurn, lastActiveScenario, lastInputTo, lastOffer, lastOfferSent, lastPlacedOffer, startTurn, Trace, type ActiveScenario, type Offered, type PlacedOffer } from './trace.js';
 import type { AssistantRunner } from './trigger.js';
@@ -230,6 +230,7 @@ interface Turn {
   sends: number;
   settings: AssistantSettings;
   cards: readonly GuardrailCard[];
+  customRules: readonly string[];
   humanName: string;
   /** the newest message id when the turn started: a staff message after it drops the reply */
   startMaxId: number;
@@ -718,6 +719,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       settings: t.settings,
       scenario,
       cards: t.cards,
+      customRules: t.customRules,
       tier: t.c.identity,
       // On a call the first name goes only to a verified caller: caller ID links unverified, and can be spoofed (FD-64).
       firstName: t.c.channel === 'voice' && t.c.identity !== 'verified' ? null : facts.firstName,
@@ -1309,6 +1311,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
       sends: 0,
       settings,
       cards: enabledCards(deps.db),
+      customRules: customRuleLines(deps.db),
       humanName: humanFirstName(settings),
       startMaxId,
       tokensIn: null,

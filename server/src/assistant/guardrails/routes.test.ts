@@ -114,6 +114,8 @@ describe('GET /api/guardrails', () => {
       id: 'money',
       title: 'Money',
       rule: GUARDRAIL_CARDS[0]?.rule,
+      default_rule: GUARDRAIL_CARDS[0]?.rule,
+      edited: false,
       team: { key: 'billing', name: 'Billing' },
       team_key: 'billing',
       priority: 'normal',

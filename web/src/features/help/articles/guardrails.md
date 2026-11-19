@@ -15,6 +15,16 @@ Each card shows a rule in one sentence, what it sends the patient, and who it ha
 
 Ten of them read **Always on**. Only **Off-topic** has a switch, and only admins can move it. The footer of a card says, for example, "Hands off to" a team, with notes such as urgent, high priority, "pauses the assistant" and how many times it fired this week. A rule written only into the assistant's prompt reads "A rule in the prompt". If the team a card names does not exist, the footer says so and points you to Inbox settings; see [Teams and handoffs](/help/teams-and-handoffs).
 
+## Reword a rule
+
+Admins see **Edit** on every card. Change the sentence, then **Save**: the assistant reads your wording from its next message on. A changed card reads **Reworded**, and **Reset to default** brings the original back. Keep it to one sentence of at most 300 characters. Only the wording changes: the code checks, the team, the message the card sends and its switch stay as they are, so rewording **Emergencies** never stops the 911 message.
+
+## Your own rules
+
+Below the cards, **Your own rules** holds rules your practice adds, up to 20. **Add a rule**, give it a title and one sentence, and pick who it hands off to, or no one for a rule the assistant simply follows. The assistant reads them with the cards; no code check sits behind them, so try them in the [Playground](/playground) before relying on them. **Edit** and **Delete** sit on each one. Every change is in the audit log, without its words.
+
+A reworded rule or a new one changes the assistant's setup, so test suites that passed before show as run on an older setup until you run them again.
+
 ## Try a phrase
 
 At the top, **Try a phrase** lets you test the code checks without sending anything. Choose **A patient writes** or **The assistant replies**, then type. Results appear as you stop typing and show what fired, in which language, on which words, and what would happen: the message a patient gets, the team, the priority.

@@ -18,7 +18,7 @@ describe('setupFingerprint', () => {
   it('the fingerprint moves with scenarios, persona, guardrail toggles, practice profile, callback hours or model, and not with languages', () => {
     tmp = tmpDb();
     const { db } = tmp;
-    expect(Object.keys(SETUP_PARTS).sort()).toEqual(['assistant', 'callback_hours', 'guardrails', 'knowledge', 'model', 'practice_profile', 'scenarios']);
+    expect(Object.keys(SETUP_PARTS).sort()).toEqual(['assistant', 'callback_hours', 'guardrail_rules', 'guardrails', 'knowledge', 'model', 'practice_profile', 'scenarios']);
     const first = setupFingerprint(db);
     expect(first).toMatch(/^[0-9a-f]{64}$/);
     expect(setupFingerprint(db)).toBe(first);
