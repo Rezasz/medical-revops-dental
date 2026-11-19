@@ -1,11 +1,11 @@
 ---
 status: active
-phase: Live demo · FD-166 palette deployed; demo channel moving to WhatsApp (Baileys); Infobip SMS parked
+phase: Live demo · WhatsApp (Baileys) on +971585655001 set and deployed, waiting on the QR link; Infobip parked
 next: link the demo WhatsApp (Baileys) from a dedicated phone, allowlist the testers, test; then the LIVE-SIM re-check
 tests: server 3396 | 3 todo · web 1070 · flows 20 (FD-166, 2026-11-19 16:27)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://medrev.qualibot.pro
-updated: 2026-11-19 18:25 +04
+updated: 2026-11-19 18:32 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -34,6 +34,10 @@ Prima's live app. Push to `origin` and deploy only on the user's go.**
   WhatsApp channel (integration 13) is on and unlinked; `WA_BUSINESS_NUMBER` is still the placeholder +16025550190, so
   a real phone links as "Wrong number" (a label only: sending does not check it) until the env names that phone and
   the app is redeployed. Inbound and outbound WhatsApp reach only demo-allowlisted numbers in fictional mode.
+  - **Done 18:32:** Dokploy env `WA_BUSINESS_NUMBER=+971585655001` (that line only; `.env.prod` mirrored); deployment
+    `CiSwT4Cqol06cEdvtdeMh` done in 60 s; `/api/health` ok; `/api/whatsapp/me` expects it (status `logged_out` until
+    linked). Infobip SMS (16) off, Mock SMS (10) on again. Waiting on the user: the QR link, and the testers' numbers
+    for the allowlist (the business number itself can't be a tester: a message from it to itself is dropped).
   - **Next steps, in order:**
     0. WhatsApp, when the user has a dedicated phone: they open Settings › Integrations › Channels › My WhatsApp, press
        Link, scan the QR from the phone (WhatsApp › Settings › Linked devices › Link a device); their testers' numbers
@@ -124,7 +128,9 @@ holds its review history and gate).
     portal's security setting, two notification profiles and the inbound subscription (README › Deploy, Infobip steps
     3-4; the key gets 403 on subscriptions), then phone numbers for the allowlist and one test text. Undo: Settings ›
     Integrations › Channels, Infobip off, Mock SMS on.
-- [ ] 2026-11-19 · WhatsApp for the demo: a dedicated phone and its number (for `WA_BUSINESS_NUMBER`), the testers'
+- [x] 2026-11-19 18:29 · The user: WhatsApp through Baileys, business number +971585655001 ("use it for owner as
+  well"); they link My WhatsApp to it by QR. SMS parked.
+- [ ] 2026-11-19 · WhatsApp for the demo (superseded by the line above): a dedicated phone and its number (for `WA_BUSINESS_NUMBER`), the testers'
   numbers for the allowlist, and whether SMS goes back to Mock SMS (recommendation: yes, and a spare number rather
   than a personal one, since Baileys is an unofficial client Meta may ban).
 - [ ] 2026-11-19 · The demo time (asked 2026-11-18, unanswered), and the Play-the-night "replies never arrived" message
