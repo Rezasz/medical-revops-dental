@@ -73,7 +73,7 @@
   --accent-text: #005696;
   --accent-2-text: #284277;
   --on-accent: #ffffff;
-  --danger: #c0392b;
+  --danger: #bd3629;
   --danger-50: #fbeceb;
   --warning: #a24f06;
   --warning-50: #fdf1de;
@@ -86,7 +86,7 @@
   --sidebar-text: #ffffff;
   --sidebar-muted: #c5d1e6;
   --sidebar-hover: #2d4a80;
-  --sidebar-active: #2f4d84;
+  --sidebar-active: #2e5390;
   --sidebar-marker: #81c8ee;
   --sidebar-border: #3b5a91;
   /* Chart series (ui/charts/palette.ts); 1 and 2 start from --accent and --accent-2. */
@@ -395,7 +395,7 @@ textarea {
   --border: var(--sidebar-border);
   --border-field: var(--sidebar-muted);
   --accent: var(--sidebar-marker);
-  --accent-50: var(--sidebar-active);
+  --accent-50: var(--sidebar-hover);
   --accent-text: var(--sidebar-marker);
   --focus: var(--sidebar-marker);
   color: var(--text);
@@ -511,6 +511,10 @@ textarea {
   min-width: 0;
 }
 /* A waiting count is what needs a person, so it wears the attention red, in the sidebar and the bottom bar alike. */
+/* On navy the red pill is 1.8:1 against its ground, so a white ring gives it an edge there. */
+.sidebar .nav-badge {
+  border-color: var(--text);
+}
 .nav-badge {
   min-width: 22px;
   padding: 0 6px;

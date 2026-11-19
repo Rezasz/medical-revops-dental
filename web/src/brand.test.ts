@@ -249,10 +249,12 @@ describe('brand kit (FD-97)', () => {
       ['--attention-text', ['--bg', '--surface', '--attention-50']],
       ['--sidebar-text', sidebarGrounds],
       ['--sidebar-muted', sidebarGrounds],
-      ['--sidebar-marker', sidebarGrounds],
-      ['--danger', ['--surface', '--danger-50']],
-      ['--warning', ['--surface', '--warning-50']],
-      ['--success', ['--surface', '--success-50']],
+      // Sky is text only on the sidebar and its hover (the avatar's tint); on the active item it is the 3:1 bar.
+      ['--sidebar-marker', ['--sidebar-bg', '--sidebar-hover']],
+      // On the stone page too: notices and errors sit on --bg outside the cards.
+      ['--danger', ['--bg', '--surface', '--danger-50']],
+      ['--warning', ['--bg', '--surface', '--warning-50']],
+      ['--success', ['--bg', '--surface', '--success-50']],
     ];
     const low: string[] = [];
     for (const theme of ['light', 'dark'] as const) {
@@ -264,6 +266,23 @@ describe('brand kit (FD-97)', () => {
       }
     }
     expect(low).toEqual([]);
+  });
+
+  it('the navy sidebar re-points the general tokens to its own', () => {
+    // Without these, --muted (#6b5c55) and friends would sit on navy, which no contrast pair above would see.
+    const sidebar = declarations(blockAt(css, '.sidebar').body);
+    expect(Object.fromEntries([...sidebar].filter(([name]) => !name.startsWith('--sidebar')))).toEqual({
+      '--text': 'var(--sidebar-text)',
+      '--muted': 'var(--sidebar-muted)',
+      '--surface': 'var(--sidebar-hover)',
+      '--surface-2': 'var(--sidebar-hover)',
+      '--border': 'var(--sidebar-border)',
+      '--border-field': 'var(--sidebar-muted)',
+      '--accent': 'var(--sidebar-marker)',
+      '--accent-50': 'var(--sidebar-hover)',
+      '--accent-text': 'var(--sidebar-marker)',
+      '--focus': 'var(--sidebar-marker)',
+    });
   });
 
   it('the dark and system-dark blocks hold the same values', () => {
@@ -278,7 +297,7 @@ describe('brand kit (FD-97)', () => {
     expect(THEMES.light.get('--sidebar-bg')).toBe('#284277');
     expect(THEMES.light.get('--sidebar-marker')).toBe('#81c8ee');
     expect(THEMES.light.get('--bg')).toBe('#ede8e4');
-    expect(THEMES.light.get('--danger')).toBe('#c0392b');
+    expect(THEMES.light.get('--danger')).toBe('#bd3629');
     expect(THEMES.dark.get('--bg')).toBe('#0b1220');
     expect(THEMES.dark.get('--accent-text')).toBe('#81c8ee');
     expect(THEMES.light.get('--brand-gradient')).toBe('linear-gradient(150deg, #284277, #006bbd)');

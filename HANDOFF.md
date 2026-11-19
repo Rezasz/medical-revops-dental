@@ -2,10 +2,10 @@
 status: active
 phase: Live demo · LIVE-SIM defect fixes (FD-160 to FD-165) deployed; live re-check next
 next: live re-check of LIVE-SIM's failed steps (after a Reset demo); Infobip after the top-up
-tests: server 3396 | 3 todo · web 1069 · flows 20 (main e52009e = integ/fix-live fb5991a, 2026-11-18 22:27)
+tests: server 3396 | 3 todo · web 1070 · flows 20 (FD-166, 2026-11-19)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://medrev.qualibot.pro
-updated: 2026-11-19 16:08 +04
+updated: 2026-11-19 16:27 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -23,12 +23,12 @@ file's history: `docs/handoff-archive.md`.
 Prima's live app. Push to `origin` and deploy only on the user's go.**
 
 ## Current state
-- **FD-166 (2026-11-19 16:08), in-session on branch `feat/aegean-palette`:** the Aegean palette (navy sidebar via
-  re-pointed tokens in `.sidebar`, Aegean blue actions, sky highlights, stone page, taupe edges; dark mode navy-black)
-  and a new `--attention` red on the waiting badges, Today's overdue chips, new-row dots, the at-risk tile line, the
-  Needs-a-person card edge and the Urgent tag (`--danger` stays for errors). Full gate green (web 1069, server 3396 | 3
-  todo, flows 20); screenshots looked at in both themes. Next: the whole-branch review, then merge to main; push and
-  deploy only on the user's word. The kit's logo PNG still carries the old blue-to-teal gradient.
+- **FD-166 (2026-11-19 16:27), on main, not pushed:** the Aegean palette (navy sidebar via re-pointed tokens in `.sidebar`, Aegean
+  blue actions, sky highlights, stone page, taupe edges; dark mode navy-black) and a new `--attention` red on the
+  waiting badges, overdue and at-risk reply clocks (Today, inbox, exceptions), new-row dots, the Needs-a-person card
+  edge and the Urgent tag (`--danger` stays for errors). Review APPROVED (`.agents/FD-166/review.md`, plants 3/3); its
+  five findings fixed. Gate: web 1070, server 3396 | 3 todo, flows 20. Push and deploy wait for the user's word. The
+  kit's logo PNG still carries the old blue-to-teal gradient.
 - **In flight (2026-11-19 15:16), RESUME HERE.** Nothing running. FD-160 to FD-165 are on main, pushed (origin/main
   `3584b3a`) and **deployed**: Dokploy deployment `YWtQ5_9G58u0QrpkwAekW` built commit `3584b3a` from GitHub `main`,
   done in 30 s at 2026-11-19 15:16; the app and mocks containers restarted healthy; `/api/health` ok. This release
@@ -385,7 +385,7 @@ The open ones. Closed items are in `docs/handoff-archive.md`, whose "Open in thi
 | FD-163 | D4: no fictional replies in Play the night on live | done | 2026-11-18 17:36 | 2026-11-18 18:20 |
 | FD-164 | D5: Spanish texters get the English intro | done | 2026-11-18 17:36 | 2026-11-18 17:57 |
 | FD-165 | The demo flows (e2e, Play the night) follow FD-162's offer-first rule | done | 2026-11-18 22:00 | 2026-11-18 22:30 |
-| FD-166 | The Aegean palette (navy sidebar, Aegean blue, stone) and the attention red for what needs a person | review | 2026-11-19 15:55 | |
+| FD-166 | The Aegean palette (navy sidebar, Aegean blue, stone) and the attention red for what needs a person | done | 2026-11-19 15:55 | 2026-11-19 16:27 |
 
 ## Last commit
 `3584b3a` docs(handoff): record the push of the live simulation fixes; deployed to Dokploy2 on 2026-11-19 15:16

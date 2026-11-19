@@ -45,7 +45,7 @@ export function ConversationCard({ item, to, selected, now }: { item: InboxItem;
             {item.priority === 'high' && <Tag tone="orange">High</Tag>}
             {promise && (
               <span className="ib-promise">
-                <Tag tone={promise.tone === 'danger' ? 'red' : 'muted'}>{promise.text}</Tag>
+                <Tag tone={promise.tone === 'danger' ? 'attention' : 'muted'}>{promise.text}</Tag>
               </span>
             )}
             {shown.map((l) => (

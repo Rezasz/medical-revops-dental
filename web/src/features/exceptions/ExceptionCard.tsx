@@ -115,7 +115,7 @@ export function ExceptionCardView({ ui, driver, now, calls }: { ui: CardUi; driv
           <span className="ex-chip">
             <span aria-hidden>●</span> {view.check_label}
           </span>
-          {promise && <Tag tone={promise.tone === 'danger' ? 'red' : 'muted'}>{promise.text}</Tag>}
+          {promise && <Tag tone={promise.tone === 'danger' ? 'attention' : 'muted'}>{promise.text}</Tag>}
         </div>
         {view.reason && <h3 className="ex-head__reason" dir="auto">{view.reason}</h3>}
         <p className="ex-head__sub">
