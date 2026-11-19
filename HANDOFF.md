@@ -5,7 +5,7 @@ next: live re-check of LIVE-SIM's failed steps (after a Reset demo); Infobip aft
 tests: server 3396 | 3 todo · web 1070 · flows 20 (FD-166, 2026-11-19)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://medrev.qualibot.pro
-updated: 2026-11-19 17:07 +04
+updated: 2026-11-19 18:01 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -112,6 +112,17 @@ holds its review history and gate).
    registration for SMS before any real patient; FD-89's before-real-patients list and the open follow-ups below.
 
 ## Needs you
+- [ ] 2026-11-19 · Infobip after the top-up ($6.00 USD balance seen; the key reads SMS logs but gets 403 on numbers and 10DLC
+  registration): trial banner gone? 10DLC brand and campaign for +1 203 633 8965 registered? Your phone number(s) for
+  the demo allowlist. OK to switch the live app's SMS from Mock SMS to Infobip? (recommendation: yes, once 10DLC is
+  confirmed; then one test text to your phone)
+  - 2026-11-19 17:59 answered: trial "I think" lifted; check +1 203 633 8965 is OK; yes, switch live SMS to Infobip.
+    Phone numbers for the allowlist: not yet given.
+    Done 2026-11-19 18:01: live SMS switched as Sim Tester: Infobip SMS (integration 16, base https://api.infobip.com) on and its
+    Test ok; Mock SMS (10) off. Webhook secret in `.env.infobip` (INFOBIP_WEBHOOK_SECRET). Waiting on the user: the
+    portal's security setting, two notification profiles and the inbound subscription (README › Deploy, Infobip steps
+    3-4; the key gets 403 on subscriptions), then phone numbers for the allowlist and one test text. Undo: Settings ›
+    Integrations › Channels, Infobip off, Mock SMS on.
 - [ ] 2026-11-14 · FD-82's help articles: the setup-guide PDF the plan names is on your Mac, not on the build server,
   so they are written from the app's screens. To have them follow it, copy it to `.agents/FD-82/guide.pdf`
   (recommendation: no action; the articles stand as they are)
