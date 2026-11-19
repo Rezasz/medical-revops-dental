@@ -1,5 +1,9 @@
 # Medical RevOps (dental)
 
+**Proprietary and confidential. © 2026 Aban Smart System LLC. All rights reserved.** This code and its design are the
+exclusive property of Aban Smart System LLC; no use is permitted without its prior written permission. See
+[Copyright and ownership](#copyright-and-ownership).
+
 An AI front desk and practice-operations app for dental practices. It answers patients' texts, emails, chat and calls,
 books and confirms visits, runs recall and other workflows on a schedule, and puts what needs a person on one Today
 screen. The first install is **Atlantic Dental** (Phoenix), on **fictional patients only**. Dentrix and every other
@@ -359,3 +363,19 @@ and `curl 127.0.0.1:4100/health`.
 - On a phone (390 px wide) every button and stand-alone link is 44 px or taller. What is left under it is the links
   inside a sentence (the Reports note and a help article's "Related" line), which WCAG 2.5.5 exempts.
 - The rest are in `HANDOFF.md`, under Needs you and Follow-ups.
+
+## Copyright and ownership
+
+© 2026 Aban Smart System LLC. All rights reserved.
+
+Medical RevOps, including its source code, database schema, prompts, workflows, documentation, and its visual and product
+design (screens, layouts, colour palette, brand marks, icons and copy), is the exclusive property of Aban Smart System LLC
+and is protected by copyright and other intellectual-property laws.
+
+No licence is granted. Unless Aban Smart System LLC gives prior written permission, no one may use, copy, modify, adapt,
+translate, distribute, publish, sublicense, sell, or create derivative works from any part of this code or design, in
+whole or in part, in any form or medium, or use it to build or train a similar product. Access to this repository does
+not grant any right to use it.
+
+Any unauthorised use is an infringement of Aban Smart System LLC's rights and may lead to civil and criminal
+proceedings. To ask for permission, contact Aban Smart System LLC.
