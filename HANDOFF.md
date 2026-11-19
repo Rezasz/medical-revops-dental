@@ -2,10 +2,10 @@
 status: active
 phase: Live demo · WhatsApp (Baileys) on +971585655001 set and deployed, waiting on the QR link; Infobip parked
 next: link the demo WhatsApp (Baileys) from a dedicated phone, allowlist the testers, test; then the LIVE-SIM re-check
-tests: server 3397 | 3 todo · web 1070 · flows 20 (FD-167, 2026-11-19 20:19)
+tests: server 3404 | 3 todo · web 1079 · flows 20 (FD-168, 2026-11-19 21:07)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://medrev.qualibot.pro
-updated: 2026-11-19 20:24 +04
+updated: 2026-11-19 21:07 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -42,6 +42,9 @@ Prima's live app. Push to `origin` and deploy only on the user's go.**
     review fixes in `4668d13`. Gate after the fixes: server 3397 | 3 todo, web 1070, flows 20. Deployed on the user's "yes".
     Still to do: re-run the test suites on the live model (L4, real-model spend). The cards
     do not remediate TEC-009, PRV-001 or ENG-004 (review L3); leave those controls failed.
+  - **FD-168 merged 2026-11-19 21:07** (not pushed, not deployed): admins reword any card's rule and keep up to 20 own cards
+    (settings key `guardrail_rules`). Review fixes applied; gate: server 3404 | 3 todo, web 1079, flows 20. Deploy waits
+    on the user. Open: finding 6 (a HIPAA card can be reworded into nothing; options: lock those two, or append).
   - **Next steps, in order:**
     0. WhatsApp, when the user has a dedicated phone: they open Settings › Integrations › Channels › My WhatsApp, press
        Link, scan the QR from the phone (WhatsApp › Settings › Linked devices › Link a device); their testers' numbers
@@ -120,6 +123,7 @@ holds its review history and gate).
    recheck's failed controls); real providers one by one (an adapter and a connector each).
 
 ## Needs you
+- [ ] 2026-11-19 · FD-168: admins can reword the Patient privacy and Only what's needed cards into nothing (no code check backs them). Lock those two, or keep the default and append the admin's words? (recommendation: lock them)
 - [x] 2026-11-19 19:46 · The user: turn the HIPAA readiness report (branch `docs/hipaa-readiness`, the same PDF as
   `.agents/hipaa/2026-11-19/`) into the assistant's Guardrails page rules (not build or runtime rules).
 - [ ] 2026-11-19 · Infobip after the top-up ($6.00 USD balance seen; the key reads SMS logs but gets 403 on numbers and 10DLC
@@ -388,12 +392,14 @@ The open ones. Closed items are in `docs/handoff-archive.md`, whose "Open in thi
 | FD-165 | The demo flows (e2e, Play the night) follow FD-162's offer-first rule | done | 2026-11-18 22:00 | 2026-11-18 22:30 |
 | FD-166 | The Aegean palette (navy sidebar, Aegean blue, stone) and the attention red for what needs a person | done | 2026-11-19 15:55 | 2026-11-19 16:27 |
 | FD-167 | HIPAA guardrail cards: Patient privacy, Only what's needed (from the 2026-11-19 readiness report) | done | 2026-11-19 19:49 | 2026-11-19 20:19 |
+| FD-168 | Editable guardrails: reword a card's rule, add own prompt-rule cards | done | 2026-11-19 20:32 | 2026-11-19 21:07 |
 
 ## Last commit
 `dd1092d` docs: add a proprietary license file for aban smart system llc; this docs commit follows it. Live runs
 `ef332d1` (deployed 2026-11-19 17:06). Closed material is in `docs/handoff-archive.md`.
 
 ## Decisions
+- 2026-11-19 20:26 · The user: admins must be able to edit guardrails. Chosen: reword any card's rule (Reset to default) and add, edit, delete their own prompt-rule cards (title, rule, optional hand-off team); the code checks stay fixed; every change audited. FD-168.
 - 2026-11-19 20:23 · The user: "yes" to push and deploy FD-167 now, mid-demo. In flight: push `origin main`, Dokploy redeploy of compose `D_Qt0RgmOOZFXeO5Vs66f`, then check `/api/health`, the new cards in `/api/guardrails`, WhatsApp status. Done 2026-11-19 20:24: pushed `9e59e9f`, deployment `Dl6CRAtqJPjomSCO4vEJS` (61 s), health ok, 11 cards live with both new ones always on; WhatsApp still unlinked (the user must re-scan).
 - 2026-11-19 19:46 · The user: the HIPAA report becomes assistant Guardrails cards (chosen over build or runtime rules). FD-167, reviewed, merged; review findings M1-M3, L1-L2 fixed; L3 noted.
 - Older decisions: `docs/handoff-archive.md` (moved up to 2026-11-19 15:16).
