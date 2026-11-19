@@ -5,7 +5,7 @@ next: live re-check of LIVE-SIM's failed steps (after a Reset demo); Infobip aft
 tests: server 3396 | 3 todo · web 1070 · flows 20 (FD-166, 2026-11-19)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://medrev.qualibot.pro
-updated: 2026-11-19 16:27 +04
+updated: 2026-11-19 17:07 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -23,7 +23,9 @@ file's history: `docs/handoff-archive.md`.
 Prima's live app. Push to `origin` and deploy only on the user's go.**
 
 ## Current state
-- **FD-166 (2026-11-19 16:27), on main, not pushed:** the Aegean palette (navy sidebar via re-pointed tokens in `.sidebar`, Aegean
+- **FD-166 (2026-11-19 17:07), pushed and deployed:** origin/main `ef332d1`; Dokploy deployment `B3LmA9-No2OlPxkOFWzxa` done in
+  61 s; `/api/health` ok; the served CSS carries the new tokens (`--sidebar-bg #284277`, `--attention #c0304f`) and the
+  page the navy theme colour. Before that: the Aegean palette (navy sidebar via re-pointed tokens in `.sidebar`, Aegean
   blue actions, sky highlights, stone page, taupe edges; dark mode navy-black) and a new `--attention` red on the
   waiting badges, overdue and at-risk reply clocks (Today, inbox, exceptions), new-row dots, the Needs-a-person card
   edge and the Urgent tag (`--danger` stays for errors). Review APPROVED (`.agents/FD-166/review.md`, plants 3/3); its
