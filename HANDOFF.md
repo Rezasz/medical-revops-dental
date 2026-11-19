@@ -1,11 +1,11 @@
 ---
 status: active
-phase: Live demo · LIVE-SIM defect fixes (FD-160 to FD-165) on main, awaiting push and deploy
-next: push (on the user's ask), deploy, live re-check of LIVE-SIM's failed steps
+phase: Live demo · LIVE-SIM defect fixes (FD-160 to FD-165) deployed; live re-check next
+next: live re-check of LIVE-SIM's failed steps (after a Reset demo); Infobip after the top-up
 tests: server 3396 | 3 todo · web 1069 · flows 20 (main e52009e = integ/fix-live fb5991a, 2026-11-18 22:27)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://medrev.qualibot.pro
-updated: 2026-11-19 04:02 +04
+updated: 2026-11-19 15:16 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -23,21 +23,20 @@ file's history: `docs/handoff-archive.md`.
 Prima's live app. Push to `origin` and deploy only on the user's go.**
 
 ## Current state
-- **In flight (2026-11-18 22:30), RESUME HERE.** Nothing running. FD-160 to FD-165 are reviewed, merged into main
-  (`e52009e`, code equal to `integ/fix-live` `fb5991a`, whose full gate is green: server 3396, web 1069, flows
-  20/20). Pushed (origin/main `6e77868`), not deployed: the live site still runs `4fc3bf2`; deploy waits for the user's word.
+- **In flight (2026-11-19 15:16), RESUME HERE.** Nothing running. FD-160 to FD-165 are on main, pushed (origin/main
+  `3584b3a`) and **deployed**: Dokploy deployment `YWtQ5_9G58u0QrpkwAekW` built commit `3584b3a` from GitHub `main`,
+  done in 30 s at 2026-11-19 15:16; the app and mocks containers restarted healthy; `/api/health` ok. This release
+  changed only server code, so the web bundle is unchanged and can't mark it; the deployment record's commit is the
+  evidence.
   - **Next steps, in order:**
-    1. (Done 2026-11-18 22:45, the user's "push") origin/main = `6e77868`.
-    2. Deploy: `python3 -I $SP/dokploy/deploy.py .env.deploy D_Qt0RgmOOZFXeO5Vs66f`, then `python3 -I
-      $SP/dokploy/wait-deploy.py .env.deploy D_Qt0RgmOOZFXeO5Vs66f 1500`; check
-      `https://medrev.qualibot.pro/api/health` and grep the live bundle for this release.
-    3. Live re-check as Sim Tester (`.env.sim-admin`) of LIVE-SIM's failed steps (`.agents/LIVE-SIM/report.md`): D1
-      the Tara sequence's false claim (expect a block or code text, never "I have you set for"); D3 Noor's name and
-      DOB stays in sign-up; D2 Eusebio's "move my dec 8 appt" then "2nd one pls" moves to the 2nd offered time; D5 a
-      Spanish first text gets the Spanish greeting; D4 Reset (loads the Spanish seed greetings), then Play the night
-      (replies > 0). A new number can't book in the Playground (expected). Then report to the user.
-    4. Housekeeping: remove the merged worktrees (`fd-154` to `fd-165`, `integ-demo`, `integ-fix-live`) after the
-      deploy is verified.
+    1. On the user's word: the live re-check as Sim Tester (`.env.sim-admin`) of LIVE-SIM's failed steps
+      (`.agents/LIVE-SIM/report.md`): first press Reset demo (it loads the seed's Spanish greetings); D1 the Tara
+      sequence's false claim (expect a block or code text, never "I have you set for"); D3 Noor's name and DOB stays
+      in sign-up; D2 Eusebio's "move my dec 8 appt" then "2nd one pls" moves to the 2nd offered time; D5 a Spanish
+      first text gets the Spanish greeting; D4 Play the night (replies > 0). A new number can't book in the
+      Playground (expected). Uses the real model.
+    2. Housekeeping: remove the merged worktrees (`fd-154` to `fd-165`, `integ-demo`, `integ-fix-live`) and their
+      merged branches' worktrees.
   - **Open for the user:** the demo time (asked, unanswered); the Infobip top-up, then real SMS setup (the
     new-patient booking demo runs on real SMS); the Play-the-night "replies never arrived" message (a behaviour
     change, needs their OK). `$SP` =
@@ -382,8 +381,9 @@ The open ones. Closed items are in `docs/handoff-archive.md`, whose "Open in thi
 | FD-165 | The demo flows (e2e, Play the night) follow FD-162's offer-first rule | done | 2026-11-18 22:00 | 2026-11-18 22:30 |
 
 ## Last commit
-`e52009e` merge integ/fix-live: fd-160 to fd-165, the live simulation's defect fixes (code = `fb5991a`, full gate
-green). This docs commit follows it. Live still runs `4fc3bf2`. Closed material is in `docs/handoff-archive.md`.
+`3584b3a` docs(handoff): record the push of the live simulation fixes; deployed to Dokploy2 on 2026-11-19 15:16
+(deployment `YWtQ5_9G58u0QrpkwAekW`). Code = `e52009e` = the gated `fb5991a`. This docs commit follows it. Closed
+material is in `docs/handoff-archive.md`.
 
 ## Decisions
 - Older decisions: `docs/handoff-archive.md` (moved up to 2026-11-18 22:30).
@@ -393,3 +393,6 @@ green). This docs commit follows it. Live still runs `4fc3bf2`. Closed material 
   follow-up). Main ← `integ/fix-live` as `e52009e` (code equal to the gated `fb5991a`). README: the assistant's
   offer-first booking, the claim check, the held scenario and the Spanish greeting in Features; two Known gaps (the
   Playground can't book a new number; no setup field for the Spanish greetings).
+- 2026-11-19 15:16 · Deployed on the user's "deploy": Dokploy built `3584b3a` from GitHub main (deployment
+  `YWtQ5_9G58u0QrpkwAekW`, 30 s); app and mocks restarted healthy; `/api/health` ok. Live now runs FD-160 to FD-165.
+  The live re-check waits for the user's word.
