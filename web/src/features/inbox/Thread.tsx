@@ -182,7 +182,7 @@ export function Thread({ id, backTo, split, readOnly, meId, now, onChanged, reco
             <p className="small muted">{threadSubtitle(c)}</p>
           </div>
           <div className="tags ib-thread__tags">
-            {c.priority === 'urgent' && <Tag tone="red">Urgent</Tag>}
+            {c.priority === 'urgent' && <Tag tone="attention">Urgent</Tag>}
             {c.priority === 'high' && <Tag tone="orange">High</Tag>}
             {promise && <Tag tone={promise.tone === 'danger' ? 'red' : 'muted'}>{promise.text}</Tag>}
           </div>

@@ -18,8 +18,8 @@ export default defineConfig({
         name: 'Medical RevOps',
         short_name: 'RevOps',
         description: 'AI front desk and practice operations for Atlantic Dental',
-        theme_color: '#1d5fd6', // --accent
-        background_color: '#f5f6fa', // --bg
+        theme_color: '#284277', // --sidebar-bg, the brand navy
+        background_color: '#ede8e4', // --bg
         display: 'standalone',
         start_url: '/',
         icons: [

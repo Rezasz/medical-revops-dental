@@ -49,21 +49,29 @@
 }
 
 :root {
-  --bg: #f5f6fa;
+  /*
+   * The Aegean palette: deep navy #284277 for structure (the sidebar), Aegean blue #006bbd for every action, sky #81c8ee
+   * as a highlight only (never text on a light ground: 1.8:1 on white), whitewash stone #ede8e4 behind white cards, and
+   * warm taupe #c1afa8 for edges. Red, amber and green keep their status meanings; --attention is the palette's own red
+   * for what needs a person (waiting counts, overdue reply clocks, urgent), apart from --danger's errors.
+   */
+  --bg: #ede8e4;
   --surface: #ffffff;
-  --surface-2: #f9fafc;
-  --sidebar-bg: #ffffff;
-  --border: #dfe1e7;
+  --surface-2: #f8f5f2;
+  --sidebar-bg: #284277;
+  /* The taupe swatch lightened, so card edges and row dividers stay quiet. */
+  --border: #d4c7c1;
   /* A form field's edge: 3:1 on every surface (WCAG 1.4.11). Dividers and cards keep --border. */
-  --border-field: #868b94;
-  --text: #0e1416;
-  --muted: #5f6366;
-  --accent: #1d5fd6;
-  --accent-2: #0b7f99;
-  --accent-50: #eaf0fc;
-  --accent-2-50: #e6f3f6;
-  --accent-text: #164bb0;
-  --accent-2-text: #086a80;
+  --border-field: #857670;
+  --text: #16203a;
+  --muted: #6b5c55;
+  --accent: #006bbd;
+  /* Navy, the second accent: sky cannot hold white text, so sky is the tints and the sidebar's marker instead. */
+  --accent-2: #284277;
+  --accent-50: #e5f2fb;
+  --accent-2-50: #e8edf6;
+  --accent-text: #005696;
+  --accent-2-text: #284277;
   --on-accent: #ffffff;
   --danger: #c0392b;
   --danger-50: #fbeceb;
@@ -71,22 +79,33 @@
   --warning-50: #fdf1de;
   --success: #17784a;
   --success-50: #e3f2ea;
+  --attention: #c0304f;
+  --attention-50: #fbe9ed;
+  --attention-text: #b02a47;
+  /* The navy sidebar re-points the text, ground and accent tokens to these inside .sidebar. */
+  --sidebar-text: #ffffff;
+  --sidebar-muted: #c5d1e6;
+  --sidebar-hover: #2d4a80;
+  --sidebar-active: #2f4d84;
+  --sidebar-marker: #81c8ee;
+  --sidebar-border: #3b5a91;
   /* Chart series (ui/charts/palette.ts); 1 and 2 start from --accent and --accent-2. */
-  --series-1: #1d5fd6;
-  --series-2: #0b7f99;
+  --series-1: #006bbd;
+  --series-2: #284277;
   --series-3: #b45309;
   --series-4: #7c3aed;
   --series-5: #2f855a;
   --series-6: #c2255c;
-  --focus: #1d5fd6;
-  --overlay: rgba(15, 23, 42, 0.45);
+  --focus: #006bbd;
+  --overlay: rgba(22, 32, 58, 0.45);
   /* A QR code needs a light quiet zone in both themes. */
   --qr-ground: #ffffff;
-  --brand-gradient: linear-gradient(150deg, #1d5fd6, #0b7f99);
+  --brand-gradient: linear-gradient(150deg, #284277, #006bbd);
 
   --radius: 14px;
   --radius-sm: 10px;
-  --shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 4px 16px rgba(15, 23, 42, 0.05);
+  /* Warm, so the cards sit on the stone rather than float over it in grey. */
+  --shadow: 0 1px 2px rgba(64, 44, 32, 0.06), 0 4px 16px rgba(64, 44, 32, 0.06);
   --shadow-knob: 0 1px 3px rgba(0, 0, 0, 0.2);
   --font-display: 'Plus Jakarta Sans', 'Manrope', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-body: 'Manrope', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -95,20 +114,22 @@
   color-scheme: light;
 }
 :root[data-theme="dark"] {
-  --bg: #050505;
-  --surface: #0d0d0d;
-  --surface-2: #0a0a0a;
-  --sidebar-bg: #000000;
-  --border: #262626;
-  --border-field: #6b6b6b;
-  --text: #ffffff;
-  --muted: #8c8c8c;
-  --accent: #1d5fd6;
-  --accent-2: #0b7f99;
-  --accent-50: #16203a;
-  --accent-2-50: #0e272c;
-  --accent-text: #6b9bff;
-  --accent-2-text: #2fb8d6;
+  --bg: #0b1220;
+  --surface: #121c2e;
+  --surface-2: #0f1828;
+  --sidebar-bg: #0f1b33;
+  --border: #24324d;
+  --border-field: #6b7a96;
+  --text: #eef2f8;
+  --muted: #9aa7bd;
+  --accent: #006bbd;
+  /* A deep sea teal: navy would vanish on the navy-black ground, and the charts need it 25° of hue from the blue. */
+  --accent-2: #13738f;
+  --accent-50: #0f2a44;
+  --accent-2-50: #0e2a33;
+  /* Sky for links and accent text: the blue is 3.4:1 here, so it only fills buttons. */
+  --accent-text: #81c8ee;
+  --accent-2-text: #7fd0e0;
   --on-accent: #ffffff;
   --danger: #ff7b6e;
   --danger-50: #2e1412;
@@ -116,36 +137,47 @@
   --warning-50: #2c2111;
   --success: #4cc38a;
   --success-50: #11291d;
+  --attention: #c0304f;
+  --attention-50: #331620;
+  --attention-text: #ff8fa3;
+  --sidebar-text: #ffffff;
+  --sidebar-muted: #a3b1c9;
+  --sidebar-hover: #18284a;
+  --sidebar-active: #1d3358;
+  --sidebar-marker: #81c8ee;
+  --sidebar-border: #24324d;
   /* Chart series, lighter where the dark surface needs it (not a flip of the light list). */
-  --series-1: #1d5fd6;
-  --series-2: #0b7f99;
+  --series-1: #006bbd;
+  --series-2: #13738f;
   --series-3: #e3a24d;
   --series-4: #a78bfa;
   --series-5: #4cc38a;
   --series-6: #f06292;
-  --focus: #6b9bff;
+  --focus: #81c8ee;
   --overlay: rgba(0, 0, 0, 0.6);
   --qr-ground: #ffffff;
-  --brand-gradient: linear-gradient(150deg, #1d5fd6, #0b7f99);
+  --brand-gradient: linear-gradient(150deg, #284277, #006bbd);
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
   color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #050505;
-    --surface: #0d0d0d;
-    --surface-2: #0a0a0a;
-    --sidebar-bg: #000000;
-    --border: #262626;
-    --border-field: #6b6b6b;
-    --text: #ffffff;
-    --muted: #8c8c8c;
-    --accent: #1d5fd6;
-    --accent-2: #0b7f99;
-    --accent-50: #16203a;
-    --accent-2-50: #0e272c;
-    --accent-text: #6b9bff;
-    --accent-2-text: #2fb8d6;
+    --bg: #0b1220;
+    --surface: #121c2e;
+    --surface-2: #0f1828;
+    --sidebar-bg: #0f1b33;
+    --border: #24324d;
+    --border-field: #6b7a96;
+    --text: #eef2f8;
+    --muted: #9aa7bd;
+    --accent: #006bbd;
+    /* A deep sea teal: navy would vanish on the navy-black ground, and the charts need it 25° of hue from the blue. */
+    --accent-2: #13738f;
+    --accent-50: #0f2a44;
+    --accent-2-50: #0e2a33;
+    /* Sky for links and accent text: the blue is 3.4:1 here, so it only fills buttons. */
+    --accent-text: #81c8ee;
+    --accent-2-text: #7fd0e0;
     --on-accent: #ffffff;
     --danger: #ff7b6e;
     --danger-50: #2e1412;
@@ -153,17 +185,26 @@
     --warning-50: #2c2111;
     --success: #4cc38a;
     --success-50: #11291d;
+    --attention: #c0304f;
+    --attention-50: #331620;
+    --attention-text: #ff8fa3;
+    --sidebar-text: #ffffff;
+    --sidebar-muted: #a3b1c9;
+    --sidebar-hover: #18284a;
+    --sidebar-active: #1d3358;
+    --sidebar-marker: #81c8ee;
+    --sidebar-border: #24324d;
     /* Chart series: the same values as the dark block above. */
-    --series-1: #1d5fd6;
-    --series-2: #0b7f99;
+    --series-1: #006bbd;
+    --series-2: #13738f;
     --series-3: #e3a24d;
     --series-4: #a78bfa;
     --series-5: #4cc38a;
     --series-6: #f06292;
-    --focus: #6b9bff;
+    --focus: #81c8ee;
     --overlay: rgba(0, 0, 0, 0.6);
     --qr-ground: #ffffff;
-    --brand-gradient: linear-gradient(150deg, #1d5fd6, #0b7f99);
+    --brand-gradient: linear-gradient(150deg, #284277, #006bbd);
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
     color-scheme: dark;
   }
@@ -346,6 +387,18 @@ textarea {
 
 /* Below 1024px the sidebar is a drawer over a dimmed page. */
 .sidebar {
+  /* Navy: everything inside (the nav, the setup card, the user row) reads these, so it needs no rules of its own. */
+  --text: var(--sidebar-text);
+  --muted: var(--sidebar-muted);
+  --surface: var(--sidebar-hover);
+  --surface-2: var(--sidebar-hover);
+  --border: var(--sidebar-border);
+  --border-field: var(--sidebar-muted);
+  --accent: var(--sidebar-marker);
+  --accent-50: var(--sidebar-active);
+  --accent-text: var(--sidebar-marker);
+  --focus: var(--sidebar-marker);
+  color: var(--text);
   position: fixed;
   z-index: 40;
   top: 0;
@@ -443,11 +496,12 @@ textarea {
 .nav-item:hover {
   background: var(--surface-2);
 }
+/* White text on a faint sky tint, with a sky bar at the left edge. */
 .nav-item--active {
-  background: var(--surface);
-  color: var(--accent-text);
+  background: var(--sidebar-active);
+  color: var(--text);
   font-weight: 650;
-  box-shadow: 0 0 0 1px var(--border);
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 .nav-item--active::before {
   background: var(--accent);
@@ -456,13 +510,14 @@ textarea {
   flex: 1;
   min-width: 0;
 }
+/* A waiting count is what needs a person, so it wears the attention red, in the sidebar and the bottom bar alike. */
 .nav-badge {
   min-width: 22px;
   padding: 0 6px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--attention);
   border-radius: 999px;
-  background: var(--surface);
-  color: var(--text);
+  background: var(--attention);
+  color: var(--on-accent);
   font-family: var(--font-mono);
   font-size: 0.7rem;
   line-height: 18px;
@@ -582,6 +637,10 @@ body.drawer-open {
 .tag--red {
   background: var(--danger-50);
   color: var(--danger);
+}
+.tag--attention {
+  background: var(--attention-50);
+  color: var(--attention-text);
 }
 .tag--plum {
   background: var(--surface-2);
@@ -1088,9 +1147,6 @@ body.drawer-open {
   position: absolute;
   top: -7px;
   left: calc(100% - 9px);
-  border-color: var(--danger);
-  background: var(--danger-50);
-  color: var(--danger);
 }
 /* The assistant: a 56px accent circle raised out of the bar, its label under it. */
 .bottom-bar__item--centre {

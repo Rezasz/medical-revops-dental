@@ -51,7 +51,7 @@ function Column({ team }: { team: Board['teams'][number] }) {
             <li key={c.id}>
               <span className="is-chip is-chip--static">
                 <span>{c.title}</span>
-                {c.priority === 'urgent' && <Tag tone="red">urgent</Tag>}
+                {c.priority === 'urgent' && <Tag tone="attention">urgent</Tag>}
               </span>
             </li>
           ))}

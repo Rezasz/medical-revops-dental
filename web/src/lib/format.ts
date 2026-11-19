@@ -3,7 +3,7 @@ import { serverNow } from './clock';
 
 const TZ = PRACTICE_TIME_ZONE;
 
-export type Tone = 'navy' | 'gold' | 'teal' | 'green' | 'orange' | 'red' | 'plum' | 'muted';
+export type Tone = 'navy' | 'gold' | 'teal' | 'green' | 'orange' | 'red' | 'attention' | 'plum' | 'muted';
 
 
 
