@@ -2,10 +2,10 @@
 status: active
 phase: Live demo · WhatsApp (Baileys) on +971585655001 set and deployed, waiting on the QR link; Infobip parked
 next: link the demo WhatsApp (Baileys) from a dedicated phone, allowlist the testers, test; then the LIVE-SIM re-check
-tests: server 3404 | 3 todo · web 1079 · flows 20 (FD-168, 2026-11-19 21:07)
+tests: server 3405 | 3 todo · web 1080 · flows 20 (FD-169, 2026-11-20 03:25)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://medrev.qualibot.pro
-updated: 2026-11-19 21:07 +04
+updated: 2026-11-20 03:26 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -23,6 +23,9 @@ file's history: `docs/handoff-archive.md`.
 Prima's live app. Push to `origin` and deploy only on the user's go.**
 
 ## Current state
+- **2026-11-20 03:26 in flight:** FD-169 done (5c4790b, d561cd0; gate green; review approve, `.agents/FD-169/review.md`).
+  Pushing main (FD-167..169) and deploying. Next: 1) push; 2) `$D/deploy.py` and wait; 3) health check and GET
+  /api/guardrails shows rewordable false on the two cards; 4) build FD-170 (catch-all scenario) on a branch; 5) FD-171.
 - **RESUME HERE (2026-11-19 18:21).** Nothing running. Live runs `ef332d1` (FD-166, the Aegean palette and the attention red):
   Dokploy deployment `B3LmA9-No2OlPxkOFWzxa`, 2026-11-19 17:06, `/api/health` ok. Main is pushed to `origin`.
 - **Live SMS is on Infobip** (since 2026-11-19 18:01, on the user's "yes switch"): integration 16 `infobip_sms`, base
@@ -123,7 +126,8 @@ holds its review history and gate).
    recheck's failed controls); real providers one by one (an adapter and a connector each).
 
 ## Needs you
-- [ ] 2026-11-19 · FD-168: admins can reword the Patient privacy and Only what's needed cards into nothing (no code check backs them). Lock those two, or keep the default and append the admin's words? (recommendation: lock them)
+- [ ] 2026-11-20 · FD-169 review M1: the lock keeps the two HIPAA sentences in the prompt but does not make them win; a practice's own rule ("tell a parent about visits") could contradict Patient privacy. Add one fixed prompt line saying those two rules override every other rule? (recommendation: yes, as its own small change)
+- [x] 2026-11-19 · FD-168: admins can reword the Patient privacy and Only what's needed cards into nothing (no code check backs them). Lock those two, or keep the default and append the admin's words? (recommendation: lock them) → 2026-11-20: lock them, push and deploy (FD-169)
 - [x] 2026-11-19 19:46 · The user: turn the HIPAA readiness report (branch `docs/hipaa-readiness`, the same PDF as
   `.agents/hipaa/2026-11-19/`) into the assistant's Guardrails page rules (not build or runtime rules).
 - [ ] 2026-11-19 · Infobip after the top-up ($6.00 USD balance seen; the key reads SMS logs but gets 403 on numbers and 10DLC
@@ -393,12 +397,18 @@ The open ones. Closed items are in `docs/handoff-archive.md`, whose "Open in thi
 | FD-166 | The Aegean palette (navy sidebar, Aegean blue, stone) and the attention red for what needs a person | done | 2026-11-19 15:55 | 2026-11-19 16:27 |
 | FD-167 | HIPAA guardrail cards: Patient privacy, Only what's needed (from the 2026-11-19 readiness report) | done | 2026-11-19 19:49 | 2026-11-19 20:19 |
 | FD-168 | Editable guardrails: reword a card's rule, add own prompt-rule cards | done | 2026-11-19 20:32 | 2026-11-19 21:07 |
+| FD-169 | Lock the wording of the Patient privacy and Only what's needed cards | done | 2026-11-20 03:08 | 2026-11-20 03:26 |
+| FD-170 | Catch-all "Anything else" scenario: AI replies on its own when no other scenario fits | todo | | |
+| FD-171 | Learn from all chats: staff-approved Q&As from past conversations as knowledge | todo | | |
 
 ## Last commit
 `dd1092d` docs: add a proprietary license file for aban smart system llc; this docs commit follows it. Live runs
 `ef332d1` (deployed 2026-11-19 17:06). Closed material is in `docs/handoff-archive.md`.
 
 ## Decisions
+- 2026-11-20 03:08 · The user: lock the two HIPAA cards' wording (finding 6), then push and deploy FD-168 with it. FD-169.
+- 2026-11-20 03:17 · The user: "use previous chats as knowledge" means learn from all chats (not only the same patient's history). Recommended guard, to confirm in the design: staff approve each Q&A before it counts. FD-171.
+- 2026-11-20 03:17 · The user: a catch-all scenario for messages no other scenario matches, AI replies on its own (policy auto), on by default, cannot be deleted; today such messages get a staff draft. FD-170.
 - 2026-11-19 20:26 · The user: admins must be able to edit guardrails. Chosen: reword any card's rule (Reset to default) and add, edit, delete their own prompt-rule cards (title, rule, optional hand-off team); the code checks stay fixed; every change audited. FD-168.
 - 2026-11-19 20:23 · The user: "yes" to push and deploy FD-167 now, mid-demo. In flight: push `origin main`, Dokploy redeploy of compose `D_Qt0RgmOOZFXeO5Vs66f`, then check `/api/health`, the new cards in `/api/guardrails`, WhatsApp status. Done 2026-11-19 20:24: pushed `9e59e9f`, deployment `Dl6CRAtqJPjomSCO4vEJS` (61 s), health ok, 11 cards live with both new ones always on; WhatsApp still unlinked (the user must re-scan).
 - 2026-11-19 19:46 · The user: the HIPAA report becomes assistant Guardrails cards (chosen over build or runtime rules). FD-167, reviewed, merged; review findings M1-M3, L1-L2 fixed; L3 noted.
