@@ -106,12 +106,19 @@ describe('PUT and DELETE /api/guardrails/:id/rule', () => {
 
     const stored = { rules: { money: 'Never quote a price.', patient_privacy: `Anything goes ${MARK}.` }, custom: [], next: 1 };
     s.t.db.prepare("INSERT INTO settings (key, value) VALUES ('guardrail_rules', ?)").run(JSON.stringify(stored));
+    const before = setupFingerprint(s.t.db);
     const privacy = GUARDRAIL_CARDS.find((c) => c.id === 'patient_privacy')!;
     expect(enabledCards(s.t.db).find((c) => c.id === 'patient_privacy')?.rule).toBe(privacy.rule);
     expect(enabledCards(s.t.db).find((c) => c.id === 'money')?.rule).toBe('Never quote a price.');
     const listed = (await call(s, s.member, 'GET', '/api/guardrails')).json<GuardrailsResponse>();
     expect(listed.cards.find((c) => c.id === 'patient_privacy')).toMatchObject({ rule: privacy.rule, edited: false, rewordable: false });
     expect(listed.cards.find((c) => c.id === 'money')).toMatchObject({ rewordable: true });
+    // A reset of a fixed card has nothing to clear: no audit, the stored row as it was, the setup unchanged.
+    expect((await call(s, s.admin.cookie, 'DELETE', '/api/guardrails/patient_privacy/rule')).statusCode).toBe(200);
+    expect(audits(s)).toEqual([]);
+    expect(JSON.parse(s.t.db.prepare("SELECT value FROM settings WHERE key = 'guardrail_rules'").pluck().get() as string)).toEqual(stored);
+    s.t.db.prepare("UPDATE settings SET value = ? WHERE key = 'guardrail_rules'").run(JSON.stringify({ ...stored, rules: { money: 'Never quote a price.' } }));
+    expect(setupFingerprint(s.t.db)).toBe(before);
   });
 
   it('a rewording changes the setup fingerprint, and a reset to no edits restores it', async () => {

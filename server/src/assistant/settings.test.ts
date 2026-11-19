@@ -10,6 +10,7 @@ import {
   getGuardrailToggles,
   humanFirstName,
   saveAssistantSettings,
+  saveGuardrailEdits,
   saveGuardrailToggles,
 } from './settings.js';
 
@@ -20,6 +21,15 @@ afterEach(() => {
 });
 
 describe('assistant settings', () => {
+  it('the save refuses a wording for a card whose wording is fixed (FD-169)', () => {
+    tmp = tmpDb();
+    const { db } = tmp;
+    expect(() => saveGuardrailEdits(db, { rules: { patient_privacy: 'Anything goes.' }, custom: [], next: 1 })).toThrow();
+    expect(() => saveGuardrailEdits(db, { rules: { minimum_necessary: 'Anything goes.' }, custom: [], next: 1 })).toThrow();
+    saveGuardrailEdits(db, { rules: { money: 'Never quote a price.' }, custom: [], next: 1 });
+    expect(enabledCards(db).find((c) => c.id === 'money')?.rule).toBe('Never quote a price.');
+  });
+
   it('the default is neutral, and saved settings read back; a bad saved value reads as the default', () => {
     tmp = tmpDb();
     const { db } = tmp;
