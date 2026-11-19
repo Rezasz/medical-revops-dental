@@ -58,7 +58,7 @@ describe('PUT and DELETE /api/guardrails/:id/rule', () => {
 
     expect((await call(s, s.member, 'PUT', '/api/guardrails/money/rule', { rule })).statusCode).toBe(403);
     expect((await call(s, s.admin.cookie, 'PUT', '/api/guardrails/no_such_card/rule', { rule })).statusCode).toBe(404);
-    for (const bad of ['', '   ', 'Line one.\n## New section', 'x'.repeat(301)]) {
+    for (const bad of ['', '   ', 'Line one.\n## New section', 'Line one.\u2028## New section', 'Line one.\u000b## Next', 'x'.repeat(301)]) {
       const res = await call(s, s.admin.cookie, 'PUT', '/api/guardrails/money/rule', { rule: bad });
       expect(res.statusCode, JSON.stringify(bad.slice(0, 20))).toBe(400);
       expect(res.json()).toMatchObject({ error: 'invalid_request', message: 'invalid: rule' });
@@ -84,6 +84,14 @@ describe('PUT and DELETE /api/guardrails/:id/rule', () => {
       { action: 'guardrail.edit', target_kind: 'guardrail', target_id: 'money', detail: JSON.stringify({ card: 'money', reset: false }) },
       { action: 'guardrail.edit', target_kind: 'guardrail', target_id: 'money', detail: JSON.stringify({ card: 'money', reset: true }) },
     ]);
+  });
+
+  it('a save or reset that changes nothing stores and audits nothing', async () => {
+    const s = await setup();
+    expect((await call(s, s.admin.cookie, 'DELETE', '/api/guardrails/money/rule')).statusCode).toBe(200);
+    expect((await call(s, s.admin.cookie, 'PUT', '/api/guardrails/money/rule', { rule: MONEY_RULE })).statusCode).toBe(200);
+    expect(audits(s)).toEqual([]);
+    expect(s.t.db.prepare("SELECT COUNT(*) FROM settings WHERE key = 'guardrail_rules'").pluck().get()).toBe(0);
   });
 
   it('a rewording changes the setup fingerprint, and a reset to no edits restores it', async () => {
@@ -144,6 +152,28 @@ describe('/api/guardrails/custom', () => {
       ['guardrail.custom.delete', 'custom_1', '{}'],
       ['guardrail.custom.create', 'custom_2', '{}'],
     ]);
+  });
+
+  it('a stored row with a card that no longer exists keeps every other edit, and ids are never reused', async () => {
+    const s = await setup();
+    const stored = {
+      rules: { money: 'Never quote a price.', retired_card: 'An old rule.' },
+      custom: [
+        { id: 'custom_2', title: 'Pets', rule: 'Say we treat people only.', team_key: null },
+        { id: 'custom_3', title: 'Broken\nTitle', rule: 'Bad.', team_key: null },
+      ],
+      next: 2,
+    };
+    s.t.db.prepare("INSERT INTO settings (key, value) VALUES ('guardrail_rules', ?)").run(JSON.stringify(stored));
+
+    expect(enabledCards(s.t.db).find((c) => c.id === 'money')?.rule).toBe('Never quote a price.');
+    expect(customRuleLines(s.t.db)).toEqual(['Say we treat people only.']);
+    const made = await call(s, s.admin.cookie, 'POST', '/api/guardrails/custom', { title: 'New', rule: 'A new rule.', team_key: null });
+    // custom_3 was stored, even though it did not read back: the next id is past every id the row has seen.
+    expect(made.json<{ custom: CustomGuardrailView }>().custom.id).toBe('custom_4');
+    const listed = (await call(s, s.member, 'GET', '/api/guardrails')).json<GuardrailsResponse>();
+    expect(listed.custom.map((c) => c.id)).toEqual(['custom_2', 'custom_4']);
+    expect(listed.cards.find((c) => c.id === 'money')).toMatchObject({ rule: 'Never quote a price.', edited: true });
   });
 
   it('holds at most 20 cards of its own', async () => {

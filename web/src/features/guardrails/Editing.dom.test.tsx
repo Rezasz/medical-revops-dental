@@ -98,8 +98,21 @@ describe('your own rules', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'When it applies, hand off to' }), { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(onSave).toHaveBeenCalledWith('custom_1', { title: 'Pets', rule: 'Say we treat people only.', team_key: null }));
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Pets' }));
+    expect(onDelete).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Delete Pets' }));
     await waitFor(() => expect(onDelete).toHaveBeenCalledWith('custom_1'));
+    expect(confirm).toHaveBeenCalledTimes(2);
+    confirm.mockRestore();
+  });
+
+  it('a card whose team is gone opens its editor at no team, so a title change saves', async () => {
+    const { onSave } = own([{ ...PETS, team_key: 'gone_team', team: null }], true);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Pets' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Animals' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith('custom_1', { title: 'Animals', rule: 'Say we treat people only.', team_key: null }));
   });
 
   it('a card whose team is gone says so; staff see cards with no controls', () => {
@@ -114,6 +127,7 @@ describe('textProblem', () => {
   it('refuses empty, multi-line and over-long text', () => {
     expect(textProblem('  ', 300)).toBe('Write something first.');
     expect(textProblem('a\nb', 300)).toBe('Keep it to one line.');
+    expect(textProblem('a\u2028b', 300)).toBe('Keep it to one line.');
     expect(textProblem('x'.repeat(301), 300)).toBe('At most 300 characters; this is 301.');
     expect(textProblem(' fine ', 300)).toBeNull();
   });

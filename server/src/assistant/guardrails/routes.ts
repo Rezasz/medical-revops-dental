@@ -173,8 +173,11 @@ export async function guardrailRoutes(app: FastifyInstance, deps: AppDeps): Prom
     }
     db.transaction(() => {
       const edits = getGuardrailEdits(db);
-      const { [card.id]: _was, ...rest } = edits.rules;
-      saveGuardrailEdits(db, { ...edits, rules: rule === null || rule === card.rule ? rest : { ...rest, [card.id]: rule } });
+      const { [card.id]: was, ...rest } = edits.rules;
+      const now = rule === null || rule === card.rule ? undefined : rule;
+      // Nothing changes, so nothing is stored or audited: a reset of an unedited card, or the default wording saved.
+      if (now === was) return;
+      saveGuardrailEdits(db, { ...edits, rules: now === undefined ? rest : { ...rest, [card.id]: now } });
       recordAudit(db, {
         actor: auditActorOf(req.user),
         action: 'guardrail.edit',

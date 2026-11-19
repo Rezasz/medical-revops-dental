@@ -16,7 +16,8 @@ function CustomForm({ start, teams, submit, onSave, onClose }: {
 }) {
   const [title, setTitle] = useState(start.title);
   const [rule, setRule] = useState(start.rule);
-  const [team, setTeam] = useState(start.team_key ?? NO_TEAM);
+  // A team deleted since the card was saved is not an option, so the form starts at no team rather than a hidden one.
+  const [team, setTeam] = useState(start.team_key !== null && teams.some((t) => t.key === start.team_key) ? start.team_key : NO_TEAM);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const titleProblem = title === start.title ? null : textProblem(title, TITLE_MAX);
@@ -84,7 +85,8 @@ export function CustomCards({ custom, teams, max, admin, onAdd, onSave, onDelete
   const [deleting, setDeleting] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const remove = async (id: string) => {
+  const remove = async (id: string, title: string) => {
+    if (!window.confirm(`Delete “${title}”? The assistant stops following it at once.`)) return;
     setDeleting(id);
     setError(null);
     try {
@@ -132,7 +134,7 @@ export function CustomCards({ custom, teams, max, admin, onAdd, onSave, onDelete
                       <Button small variant="ghost" aria-label={`Edit ${c.title}`} disabled={deleting !== null} onClick={() => setOpen(c.id)}>
                         Edit
                       </Button>
-                      <Button small variant="ghost" aria-label={`Delete ${c.title}`} busy={deleting === c.id} disabled={deleting !== null} onClick={() => void remove(c.id)}>
+                      <Button small variant="ghost" aria-label={`Delete ${c.title}`} busy={deleting === c.id} disabled={deleting !== null} onClick={() => void remove(c.id, c.title)}>
                         Delete
                       </Button>
                     </div>

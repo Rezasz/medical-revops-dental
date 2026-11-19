@@ -83,7 +83,9 @@ export function saveGuardrailToggles(db: Db, t: { off: GuardrailId[] }): void {
 }
 
 // One line each: a rule is a "- " line of the prompt's Rules section, so a line break could open a section of its own.
-const OneLine = z.string().trim().min(1).refine((v) => !/[\r\n]/.test(v), 'one line');
+// Every character a reader may break a line at, Unicode's line and paragraph separators included.
+const LINE_BREAK = /[\r\n\v\f\u0085\u2028\u2029]/;
+const OneLine = z.string().trim().min(1).refine((v) => !LINE_BREAK.test(v), 'one line');
 export const GuardrailRule = OneLine.max(300);
 export const GuardrailTitle = OneLine.max(60);
 export const MAX_CUSTOM_GUARDRAILS = 20;
@@ -102,10 +104,31 @@ const editsSchema = z.strictObject({
 export type CustomGuardrail = z.infer<typeof customSchema>;
 export type GuardrailEdits = z.infer<typeof editsSchema>;
 
-/** The saved edits; none when nothing is saved or the saved ones do not validate. */
+/**
+ * The saved edits, read entry by entry: a rule for a card that no longer exists, or a card that does not validate, is
+ * dropped and the rest kept, so one stale entry never takes the practice's other rules out of the prompt. `next` stays
+ * past every custom id the row holds, readable or not, so no id is handed out twice.
+ */
 export function getGuardrailEdits(db: Db): GuardrailEdits {
-  const parsed = editsSchema.safeParse(read(db, GUARDRAIL_EDITS_KEY));
-  return parsed.success ? parsed.data : { rules: {}, custom: [], next: 1 };
+  const raw = read(db, GUARDRAIL_EDITS_KEY);
+  const row = raw !== null && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  const storedRules = row.rules !== null && typeof row.rules === 'object' ? (row.rules as Record<string, unknown>) : {};
+  const rules: GuardrailEdits['rules'] = {};
+  for (const id of GUARDRAIL_IDS) {
+    const rule = GuardrailRule.safeParse(storedRules[id]);
+    if (rule.success) rules[id] = rule.data;
+  }
+  const custom: CustomGuardrail[] = [];
+  let top = 0;
+  for (const entry of Array.isArray(row.custom) ? (row.custom as unknown[]) : []) {
+    const id = entry !== null && typeof entry === 'object' ? (entry as { id?: unknown }).id : undefined;
+    const n = typeof id === 'string' ? /^custom_([1-9]\d*)$/.exec(id) : null;
+    if (n) top = Math.max(top, Number(n[1]));
+    const card = customSchema.safeParse(entry);
+    if (card.success && custom.length < MAX_CUSTOM_GUARDRAILS && !custom.some((c) => c.id === card.data.id)) custom.push(card.data);
+  }
+  const next = typeof row.next === 'number' && Number.isInteger(row.next) && row.next >= 1 ? row.next : 1;
+  return { rules, custom, next: Math.max(next, top + 1) };
 }
 
 /** Validates, then saves. Throws on an unknown card id or a rule that is not one line. */

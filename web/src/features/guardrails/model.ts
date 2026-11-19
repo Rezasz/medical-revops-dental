@@ -54,13 +54,14 @@ export const RULE_MAX = 300;
 export const TITLE_MAX = 60;
 
 /** A line break typed or pasted into a rule becomes a space: a rule is one line of the assistant's prompt. */
-export const oneLine = (text: string): string => text.replace(/\s*[\r\n]+\s*/g, ' ');
+const LINE_BREAKS = /\s*[\r\n\v\f\u0085\u2028\u2029]+\s*/g;
+export const oneLine = (text: string): string => text.replace(LINE_BREAKS, ' ');
 
 /** Why a rule or a title cannot be saved, or null when it can. */
 export function textProblem(text: string, max: number): string | null {
   const t = text.trim();
   if (t === '') return 'Write something first.';
-  if (/[\r\n]/.test(t)) return 'Keep it to one line.';
+  if (/[\r\n\v\f\u0085\u2028\u2029]/.test(t)) return 'Keep it to one line.';
   if (t.length > max) return `At most ${max} characters; this is ${t.length}.`;
   return null;
 }
