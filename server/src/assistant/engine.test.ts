@@ -5,7 +5,7 @@ import { NOT_OFFERED } from '../actions/texts.js';
 import type { ChannelRegistry } from '../channels/registry.js';
 import type { ChannelProvider } from '../channels/types.js';
 import { seedConnectorsFromEnv } from '../connectors/seed.js';
-import type { Channel, ChatRequest, ChatResponse, ConversationRow, CrmPatientRow, MessageRow, ToolCall, TurnResult } from '../contracts.js';
+import { CATCH_ALL_SCENARIO, type Channel, type ChatRequest, type ChatResponse, type ConversationRow, type CrmPatientRow, type MessageRow, type ToolCall, type TurnResult } from '../contracts.js';
 import { getConversation, listEvents, listMessages, recordInbound, recordOutbound, setDelivery, updateConversation } from '../conversations/core.js';
 import { createTeam } from '../conversations/teams.js';
 import { runFullSync } from '../crm/sync.js';
@@ -1541,6 +1541,30 @@ describe('assistant engine', () => {
     expect(teamOf(r, id)).toBe('front_office');
     // With no scenario, only the built-ins are offered.
     expect(calls(model, 'loop')[0]?.tools?.map((x) => x.name).sort()).toEqual([...BUILTIN_ACTIONS].sort());
+  });
+
+  it('with the catch-all on, a message no scenario fits gets an AI reply under it; the classifier is never offered it (FD-170)', async () => {
+    const r = await rig();
+    upsertScenario(r.db, ScenarioInput.parse({
+      key: CATCH_ALL_SCENARIO,
+      title: 'Anything else',
+      when_applies: 'Anything no other scenario covers.',
+      steps: '1. Answer with @knowledge_lookup.\n2. Otherwise @hand_off to the front office.',
+      policy: 'auto',
+      team_key: 'front_office',
+    }));
+    const model = scripted({ classify: { scenario_key: 'book_visit', confidence: 'low' }, loop: [() => say("We're open weekdays 7:30 AM to 4:30 PM.")] });
+    r.deps.chatModel = model;
+    const p = patient(r);
+    const id = writes(r, p.phone!, 'are you guys around');
+    const t = await turn(r, id);
+    expect(t.outcome).toBe('replied');
+    expect(t.steps.find((s) => s.kind === 'policy')?.detail).toEqual({ policy: 'auto', scenario_key: CATCH_ALL_SCENARIO, via: CATCH_ALL_SCENARIO });
+    expect(sentTo(r, p.phone!).at(-1)).toContain("We're open weekdays 7:30 AM to 4:30 PM.");
+    expect(listMessages(r.db, id).filter((m) => m.kind === 'draft')).toEqual([]);
+    const sorting = JSON.stringify(calls(model, 'classify')[0]?.messages);
+    expect(sorting).toContain('book_visit');
+    expect(sorting).not.toContain(CATCH_ALL_SCENARIO);
   });
 
   it("a reply the classifier cannot place runs the scenario a turn hint names, and its actions carry the hint's via; with no hint it is a front office draft", async () => {

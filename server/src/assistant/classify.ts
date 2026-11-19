@@ -6,7 +6,7 @@
 // a log line.
 
 import { z } from 'zod';
-import type { ChatModel, IdentityTier, Scenario } from '../contracts.js';
+import { CATCH_ALL_SCENARIO, type ChatModel, type IdentityTier, type Scenario } from '../contracts.js';
 import { wrapData } from './wrap.js';
 
 export interface Classification {
@@ -100,10 +100,12 @@ function jsonOf(content: string | null): unknown {
 
 /**
  * The scenarios the classifier may pick from. A verified writer with a linked patient is a patient of the practice, so
- * new-patient intake is left out in code: a pick of it then reads as no scenario, whatever the model answers.
+ * new-patient intake is left out in code: a pick of it then reads as no scenario, whatever the model answers. The
+ * catch-all (FD-170) is never offered: it takes what no pick places, so it never competes with a real scenario.
  */
 function offeredTo(scenarios: readonly Scenario[], writer: Writer | undefined): readonly Scenario[] {
-  return writer?.tier === 'verified' && writer.linked ? scenarios.filter((s) => s.key !== NEW_PATIENT_INTAKE) : scenarios;
+  const sortable = scenarios.filter((s) => s.key !== CATCH_ALL_SCENARIO);
+  return writer?.tier === 'verified' && writer.linked ? sortable.filter((s) => s.key !== NEW_PATIENT_INTAKE) : sortable;
 }
 
 /** One line from the practice's records, outside every data tag: the tier and whether a record is linked, no name. */

@@ -40,6 +40,7 @@ const TEAM_SHAPE = [
 
 // Where each scenario's hand-off goes, by team key.
 const HAND_OFF_TO: Record<string, string> = {
+  anything_else: 'front_office',
   hours_faq: 'front_office',
   insurance_question: 'billing',
   referral_question: 'front_office',
@@ -83,12 +84,13 @@ const TABLE: Row[] = [
   { key: 'complaint', policy: 'human', team: 'front_office', priority: 'high', holding: 'complaint_handoff', completes: null, actions: [] },
   { key: 'missed_visit', policy: 'auto', team: 'front_office', priority: 'normal', holding: null, completes: 'book_slot', actions: ['get_patient_overview', 'find_slots', 'book_slot'] },
   { key: 'review_feedback', policy: 'human', team: 'front_office', priority: 'normal', holding: null, completes: null, actions: [] },
+  { key: 'anything_else', policy: 'auto', team: 'front_office', priority: 'low', holding: null, completes: null, actions: ['knowledge_lookup', 'hand_off'] },
 ];
 
 describe('the Atlantic install setup', () => {
-  it("the atlantic install seeds three teams, the assistant, twenty scenarios and Billing's callback hours", () => {
+  it("the atlantic install seeds three teams, the assistant, twenty-one scenarios and Billing's callback hours", () => {
     const t = seededDb();
-    expect(seedAtlanticSetup(t.db)).toEqual({ teams: 3, scenarios: 20, assistant: true, callback_hours: true, knowledge: 4, voice: true });
+    expect(seedAtlanticSetup(t.db)).toEqual({ teams: 3, scenarios: 21, assistant: true, callback_hours: true, knowledge: 4, voice: true });
 
     const teams = listTeams(t.db);
     expect(teams.map((x) => [x.key, x.name])).toEqual(TEAM_SHAPE.map((x) => [x.key, x.name]));
@@ -101,7 +103,7 @@ describe('the Atlantic install setup', () => {
     // The data names members by FD-6's emails.
     for (const team of ATLANTIC_TEAMS) for (const m of team.members) expect(ATLANTIC_STAFF.map((s) => s.email)).toContain(m.email);
 
-    expect(listScenarios(t.db)).toHaveLength(20);
+    expect(listScenarios(t.db)).toHaveLength(21);
 
     // The human contact is the first name of exactly one staff member FD-6 seeds, pinned once.
     expect(ATLANTIC_STAFF.filter((m) => m.first_name === ATLANTIC_ASSISTANT.human_name)).toHaveLength(1);
@@ -136,7 +138,7 @@ describe('the Atlantic install setup', () => {
     seedAtlanticSetup(t.db);
     expect(seedAtlanticSetup(t.db)).toEqual({ teams: 0, scenarios: 0, assistant: false, callback_hours: false, knowledge: 0, voice: false });
     expect(listTeams(t.db)).toHaveLength(3);
-    expect(listScenarios(t.db)).toHaveLength(20);
+    expect(listScenarios(t.db)).toHaveLength(21);
   });
 
   it("an admin's edits survive the next boot", () => {
@@ -172,7 +174,7 @@ describe('the Atlantic install setup', () => {
     const gone = emailOfTitle('Hygienist (RDH)');
     tmp.db.prepare('UPDATE agents SET email = ? WHERE lower(email) = lower(?)').run('moved.on@example.com', gone);
 
-    expect(seedAtlanticSetup(tmp.db)).toMatchObject({ teams: 3, scenarios: 20 });
+    expect(seedAtlanticSetup(tmp.db)).toMatchObject({ teams: 3, scenarios: 21 });
     const clinical = listTeams(tmp.db).find((x) => x.key === 'clinical')!;
     expect(clinical.members).toEqual([{ staff_id: idOfEmail(tmp, emailOfTitle('Dentist (owner)')), is_lead: true }]);
   });
@@ -234,7 +236,7 @@ describe('the Atlantic install setup', () => {
   it("no scenario's steps trip detectOutbound", () => {
     const humanName = humanFirstName(ATLANTIC_ASSISTANT);
     expect(humanName).not.toBe('');
-    expect(ATLANTIC_SCENARIOS).toHaveLength(20);
+    expect(ATLANTIC_SCENARIOS).toHaveLength(21);
     for (const s of ATLANTIC_SCENARIOS) expect(detectOutbound(s.steps, { humanName }), s.key).toEqual([]);
   });
 
@@ -312,10 +314,10 @@ describe('the Atlantic install setup', () => {
     // The boot path: the atlantic profile runs the staff seed and then the setup, and returns the staff report.
     expect(seedInstallProfile(tmp.db, 'atlantic')).toEqual({ created: 4, skipped: [] });
     expect(listTeams(tmp.db).map((x) => x.key)).toEqual(['front_office', 'billing', 'clinical']);
-    expect(listScenarios(tmp.db)).toHaveLength(20);
+    expect(listScenarios(tmp.db)).toHaveLength(21);
     expect(getAssistantSettings(tmp.db)).toEqual(ATLANTIC_ASSISTANT);
     expect(seedInstallProfile(tmp.db, 'atlantic')).toEqual({ created: 0, skipped: [] });
-    expect(listScenarios(tmp.db)).toHaveLength(20);
+    expect(listScenarios(tmp.db)).toHaveLength(21);
   });
 
   it('the seed is what FD-31 and FD-32 read', () => {

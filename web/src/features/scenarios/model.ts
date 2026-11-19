@@ -1,7 +1,7 @@
 // The Scenarios page's pure logic: the @action picker, the steps as numbered lines with chips, the form's checks (which
 // mirror the server's, so a refusal is rarely a surprise) and the list's words. Nothing here touches the DOM or the clock.
 
-import type { ActionInfo, Scenario, ScenarioListItem } from '@contracts';
+import { CATCH_ALL_SCENARIO, type ActionInfo, type Scenario, type ScenarioListItem } from '@contracts';
 
 /** An @mention starts a word: "frontdesk@example.com" mentions nothing. The server's rule (assistant/scenarios.ts). */
 const MENTION = /(?<![\p{L}\p{N}_.@-])@([a-z][a-z0-9_]{0,63})/gu;
@@ -101,9 +101,10 @@ export function keyFromTitle(title: string): string {
 
 /** The list card's mono line: how many actions and runs, or Off. */
 export function listLine(s: ScenarioListItem): string {
-  if (!s.enabled) return 'Off';
+  const rest = s.key === CATCH_ALL_SCENARIO;
+  if (!s.enabled) return rest ? 'Off · unplaced messages become drafts' : 'Off';
   const n = s.actions.length;
-  return `${n} ${n === 1 ? 'action' : 'actions'} · ${s.runs_this_week} ${s.runs_this_week === 1 ? 'run' : 'runs'} this week`;
+  return `${rest ? 'Catch-all · ' : ''}${n} ${n === 1 ? 'action' : 'actions'} · ${s.runs_this_week} ${s.runs_this_week === 1 ? 'run' : 'runs'} this week`;
 }
 
 export type ChannelKey = Scenario['channels'][number];

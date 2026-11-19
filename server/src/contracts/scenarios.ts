@@ -44,5 +44,11 @@ export const SCENARIOS_ROUTES = [
   'DELETE /api/scenarios/:key',
 ] as const satisfies readonly (keyof ScenariosApi)[];
 
-/** Scenarios code reads by key (waitlist/fill.ts reads cancellation_fill): deleting one would break it, so none can be. */
-export const RESERVED_SCENARIO_KEYS: readonly string[] = ['cancellation_fill'];
+/**
+ * FD-170: the scenario a turn falls to when nothing else places it. The classifier is never offered it; switched off,
+ * such a turn is the front office draft again.
+ */
+export const CATCH_ALL_SCENARIO = 'anything_else';
+
+/** Scenarios code reads by key (waitlist/fill.ts reads cancellation_fill, the engine the catch-all): none can be deleted. */
+export const RESERVED_SCENARIO_KEYS: readonly string[] = ['cancellation_fill', CATCH_ALL_SCENARIO];
