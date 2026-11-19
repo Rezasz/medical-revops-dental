@@ -69,7 +69,7 @@ describe('GUARDRAIL_CARDS', () => {
       prescription: ['clinical', 'normal', 'prescription_handoff', true, true],
       complaint: ['front_office', 'high', 'complaint_handoff', true, true],
       privacy_public: [null, 'normal', null, true, false],
-      patient_privacy: [null, 'normal', null, true, false],
+      patient_privacy: ['front_office', 'normal', null, true, false],
       minimum_necessary: [null, 'normal', null, true, false],
       off_topic: [null, 'normal', null, false, false],
     });

@@ -132,16 +132,17 @@ export const GUARDRAIL_CARDS: readonly GuardrailCard[] = [
   },
   // FD-167, from the 2026-11-19 HIPAA readiness report: minimum necessary (PRV-001), phone possession as identity
   // (TEC-009) and channels with no BAA (ENG-004). The tools already gate records and identity; these keep the replies
-  // themselves from disclosing more than the turn needs.
+  // themselves from disclosing more than the turn needs. A balance stays the Money card's; a household member verified
+  // on a shared number is the verified patient, so a parent acting for them is not handed off.
   {
     id: 'patient_privacy',
     title: 'Patient privacy',
     rule:
-      "Share a patient's visits, records, treatment or balance only when Identity is verified, never confirm to " +
-      'anyone else, family included, that someone is a patient, and hand questions about another person to the ' +
-      'Front Office.',
+      "Share a patient's visits, records or treatment only when Identity is verified, and only about the verified " +
+      'patient: never confirm to anyone else, family included, that someone is a patient, and hand questions about ' +
+      'anyone else to the Front Office.',
     detector: null,
-    team: null,
+    team: 'front_office',
     priority: 'normal',
     message: null,
     alwaysOn: true,
@@ -151,8 +152,9 @@ export const GUARDRAIL_CARDS: readonly GuardrailCard[] = [
     id: 'minimum_necessary',
     title: "Only what's needed",
     rule:
-      'Ask only for what the task needs: never ask for a Social Security number, a card or bank number or a password, ' +
-      "and never repeat one back, or a patient's condition, symptoms, medication or test results.",
+      'Never ask for a Social Security number, a card or bank number or a password, and in your replies never repeat ' +
+      "such a number or the patient's condition, symptoms, medication or test results; asking what this " +
+      "conversation's steps ask, and writing notes for the team, are fine.",
     detector: null,
     team: null,
     priority: 'normal',
