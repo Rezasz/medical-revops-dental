@@ -379,3 +379,5 @@ not grant any right to use it.
 
 Any unauthorised use is an infringement of Aban Smart System LLC's rights and may lead to civil and criminal
 proceedings. To ask for permission, contact Aban Smart System LLC.
+
+The same terms are in [`LICENSE`](LICENSE).
