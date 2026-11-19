@@ -130,7 +130,7 @@ describe('GET /api/guardrails', () => {
     expect(cardOf(body, 'emergency')).toMatchObject({ team: null, team_key: 'clinical', priority: 'urgent', this_week: 1 });
     expect(cardOf(body, 'person_request').this_week).toBe(0);
     expect(cardOf(body, 'prescription').this_week).toBe(0);
-    for (const id of ['insurance', 'privacy_public', 'off_topic']) expect(cardOf(body, id).this_week, id).toBeNull();
+    for (const id of ['insurance', 'privacy_public', 'patient_privacy', 'minimum_necessary', 'off_topic']) expect(cardOf(body, id).this_week, id).toBeNull();
     expect(cardOf(body, 'privacy_public')).toMatchObject({ team: null, team_key: null, message: null, on: true });
     expect(cardOf(body, 'off_topic')).toMatchObject({ always_on: false, on: false });
   });

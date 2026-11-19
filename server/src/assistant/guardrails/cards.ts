@@ -10,6 +10,8 @@ export type GuardrailId =
   | 'prescription'
   | 'complaint'
   | 'privacy_public'
+  | 'patient_privacy'
+  | 'minimum_necessary'
   | 'off_topic';
 export type TeamKey = 'front_office' | 'billing' | 'clinical';
 export interface GuardrailCard {
@@ -121,6 +123,36 @@ export const GUARDRAIL_CARDS: readonly GuardrailCard[] = [
     rule:
       'In public replies such as reviews and social comments, never confirm that someone is a patient or mention ' +
       'their treatment or billing.',
+    detector: null,
+    team: null,
+    priority: 'normal',
+    message: null,
+    alwaysOn: true,
+    pauseAssistant: false,
+  },
+  // FD-167, from the 2026-11-19 HIPAA readiness report: minimum necessary (PRV-001), phone possession as identity
+  // (TEC-009) and channels with no BAA (ENG-004). The tools already gate records and identity; these keep the replies
+  // themselves from disclosing more than the turn needs.
+  {
+    id: 'patient_privacy',
+    title: 'Patient privacy',
+    rule:
+      "Share a patient's visits, records, treatment or balance only when Identity is verified, never confirm to " +
+      'anyone else, family included, that someone is a patient, and hand questions about another person to the ' +
+      'Front Office.',
+    detector: null,
+    team: null,
+    priority: 'normal',
+    message: null,
+    alwaysOn: true,
+    pauseAssistant: false,
+  },
+  {
+    id: 'minimum_necessary',
+    title: "Only what's needed",
+    rule:
+      'Ask only for what the task needs: never ask for a Social Security number, a card or bank number or a password, ' +
+      "and never repeat one back, or a patient's condition, symptoms, medication or test results.",
     detector: null,
     team: null,
     priority: 'normal',

@@ -31,6 +31,8 @@ const CARD_IDS = Object.keys({
   prescription: true,
   complaint: true,
   privacy_public: true,
+  patient_privacy: true,
+  minimum_necessary: true,
   off_topic: true,
 } satisfies Record<GuardrailId, true>) as GuardrailId[];
 
@@ -49,8 +51,8 @@ describe('GUARDRAIL_CARDS', () => {
     }
   });
 
-  it('eight cards are always on and off_topic is not', () => {
-    expect(GUARDRAIL_CARDS.filter((c) => c.alwaysOn)).toHaveLength(8);
+  it('ten cards are always on and off_topic is not', () => {
+    expect(GUARDRAIL_CARDS.filter((c) => c.alwaysOn)).toHaveLength(10);
     expect(GUARDRAIL_CARDS.filter((c) => !c.alwaysOn).map((c) => c.id)).toEqual(['off_topic']);
   });
 
@@ -67,6 +69,8 @@ describe('GUARDRAIL_CARDS', () => {
       prescription: ['clinical', 'normal', 'prescription_handoff', true, true],
       complaint: ['front_office', 'high', 'complaint_handoff', true, true],
       privacy_public: [null, 'normal', null, true, false],
+      patient_privacy: [null, 'normal', null, true, false],
+      minimum_necessary: [null, 'normal', null, true, false],
       off_topic: [null, 'normal', null, false, false],
     });
   });
