@@ -174,6 +174,9 @@ in case (the database is left at 007): find them with
 
 ## Features
 The staff app's sections, each with its help article in the app (`/help/<slug>`).
+- **Look.** The Aegean palette in light and dark: a navy sidebar, Aegean blue for every action, sky highlights and a
+  whitewash-stone page. One red marks what needs a person (waiting counts, overdue reply clocks, new hand-offs,
+  urgent); errors keep their own red. The tokens are in `web/src/styles.css`, held to WCAG AA by `web/src/brand.test.ts`.
 - **Inbox.** One list for texts, email, web chat, social, forms and calls, with views Mine, Unassigned and All,
   assignment, teams, labels, notes and macros. Staff reply through the send gate, and the assistant's drafts can wait
   for approval. See [the inbox, day to day](/help/inbox-day-to-day), [labels and macros](/help/labels-and-macros),
@@ -342,6 +345,9 @@ and `curl 127.0.0.1:4100/health`.
 ## Known gaps
 - The demo deployment runs on `medrev.qualibot.pro` (the staff app) and `site.medrev.qualibot.pro` (the website),
   with Let's Encrypt certificates. Push notifications are built but not yet tried on a phone against it.
+- Since 2026-11-19 the live demo's SMS runs on Infobip (Mock SMS off), waiting on the portal's inbound subscription
+  and the demo phones on the allowlist. While it does, the patient simulator's texts and Play the night get no SMS
+  replies; turn Infobip SMS off and Mock SMS on in **Integrations › Channels** before demoing those.
 - Every outside system is mocked: Dentrix, SMS, email, voice, reviews, social, ads, eligibility, payers and referrals.
 - In the Playground a new number can't book: registration runs dry, and booking needs a verified patient. Demo a
   new patient's booking over real SMS or the patient simulator; an existing patient's booking and moves work there.
@@ -358,7 +364,6 @@ and `curl 127.0.0.1:4100/health`.
   `server/test/fixtures/twilio/` are provisional, typed from its documentation, until real ones are captured. So are
   Infobip's, in `server/test/fixtures/infobip/`, and the encoding of its HMAC signature (hex and base64 are accepted).
 - Infobip sends through its SMS API v2 (`/sms/2/text/advanced`), which its documentation calls legacy beside v3.
-- The demo allowlist has no screen yet: numbers are added through `POST /api/gate/demo-allowlist`.
 - A Twilio status that arrives before the send gate has stored the message's SID is logged and dropped, not retried.
 - On a phone (390 px wide) every button and stand-alone link is 44 px or taller. What is left under it is the links
   inside a sentence (the Reports note and a help article's "Related" line), which WCAG 2.5.5 exempts.

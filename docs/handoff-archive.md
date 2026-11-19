@@ -153,6 +153,113 @@ Still open below, read by FD-89 and each file's next owner (from HANDOFF's Decis
   ("2026-11-10 18:40"); FD-1–FD-13 and FD-91 leftovers ("Open follow-ups from M0–M1"); the ones moved at
   2026-11-10 20:4x.
 
+## Moved 2026-11-19 18:21 (from HANDOFF: the Current state, What's next, Decisions and Last commit it replaced at /ug, and the standing Needs-you items of 2026-11-13/14, still open as a group in HANDOFF)
+### Current state, as it was
+- **FD-166 (2026-11-19 17:07), pushed and deployed:** origin/main `ef332d1`; Dokploy deployment `B3LmA9-No2OlPxkOFWzxa` done in
+  61 s; `/api/health` ok; the served CSS carries the new tokens (`--sidebar-bg #284277`, `--attention #c0304f`) and the
+  page the navy theme colour. Before that: the Aegean palette (navy sidebar via re-pointed tokens in `.sidebar`, Aegean
+  blue actions, sky highlights, stone page, taupe edges; dark mode navy-black) and a new `--attention` red on the
+  waiting badges, overdue and at-risk reply clocks (Today, inbox, exceptions), new-row dots, the Needs-a-person card
+  edge and the Urgent tag (`--danger` stays for errors). Review APPROVED (`.agents/FD-166/review.md`, plants 3/3); its
+  five findings fixed. Gate: web 1070, server 3396 | 3 todo, flows 20. Push and deploy wait for the user's word. The
+  kit's logo PNG still carries the old blue-to-teal gradient.
+- **In flight (2026-11-19 15:16), RESUME HERE.** Nothing running. FD-160 to FD-165 are on main, pushed (origin/main
+  `3584b3a`) and **deployed**: Dokploy deployment `YWtQ5_9G58u0QrpkwAekW` built commit `3584b3a` from GitHub `main`,
+  done in 30 s at 2026-11-19 15:16; the app and mocks containers restarted healthy; `/api/health` ok. This release
+  changed only server code, so the web bundle is unchanged and can't mark it; the deployment record's commit is the
+  evidence.
+  - **Next steps, in order:**
+    1. On the user's word: the live re-check as Sim Tester (`.env.sim-admin`) of LIVE-SIM's failed steps
+      (`.agents/LIVE-SIM/report.md`): first press Reset demo (it loads the seed's Spanish greetings); D1 the Tara
+      sequence's false claim (expect a block or code text, never "I have you set for"); D3 Noor's name and DOB stays
+      in sign-up; D2 Eusebio's "move my dec 8 appt" then "2nd one pls" moves to the 2nd offered time; D5 a Spanish
+      first text gets the Spanish greeting; D4 Play the night (replies > 0). A new number can't book in the
+      Playground (expected). Uses the real model.
+    2. Housekeeping: remove the merged worktrees (`fd-154` to `fd-165`, `integ-demo`, `integ-fix-live`) and their
+      merged branches' worktrees.
+  - **Open for the user:** the demo time (asked, unanswered); the Infobip top-up, then real SMS setup (the
+    new-patient booking demo runs on real SMS); the Play-the-night "replies never arrived" message (a behaviour
+    change, needs their OK). `$SP` =
+    `/tmp/claude-1000/-home-coder-projects-medical-revops-dental/622d821f-3e10-433e-a5b8-d334c729eea5/scratchpad`,
+    lost on reboot; it holds the deploy scripts.
+- Every task of the plan is merged; FD-89, the final whole-branch security review, was last (`52ecc0f`, approved with
+  no blocker open, full gate 113). M7 is finished. Main is pushed to `origin` through FD-89's squash and this file's
+  fold (2026-11-14, on the user's "Allow and then push").
+- The app is deployed on Dokploy2 (91.107.180.92; project `medical-revops`, compose `medical-revops-hrltqo`,
+  auto-deploy off) on the user's domain: the staff app https://medrev.qualibot.pro (`live:` above) and the hosted
+  site https://site.medrev.qualibot.pro, each with a Let's Encrypt certificate (to 2027-02-12, renewed by Traefik).
+  It runs main `ebaa2f4` (M7's close), redeployed 2026-11-14 18:15 with the new hosts; the old traefik.me hosts
+  answer 404. Each later deploy waits for the user's go.
+- Sign-in: owner `owner`, its password in Dokploy's Environment tab and the git-ignored `.env.prod` (mode 600, which
+  also holds a copy of `SETTINGS_KEY`).
+- The real domain unlocks the service worker, the installable app and push; they are served (`/sw.js`, the manifest)
+  but not yet tried on a phone. No IndexNow key is set up for the site.
+- One app process per database file, one SQLite file per process, the mocks as a second process from the same image.
+- Fictional mode only (`DATA_MODE=fictional`); WhatsApp has no BAA; every outside system is a mock.
+- Real-model budgets (FD-36, ratified by the user): Part A has 51 calls left and Part B 151. Spend beyond them is never
+  an agent's to decide.
+- The gate: `pnpm -r typecheck && pnpm -r build && pnpm -r test`, one package at a time under
+  `flock -w 2700 .agents/gate.lock`. The plants (committed defects that a test must catch) are run by reviewers, the
+  fourth top-up was green at 14:31 (67 of 67 caught), and FD-89's last part caught 65 of 65 plants and reds.
+- The documentation is current as of FD-88: a README test (`server/src/deploy.test.ts`) keeps its env table, the
+  schemas and `.env.example` in step, and no "Lead Desk" or "Prima" string is left in `server/src` outside tests.
+### What's next, as it was
+1. **The user's decisions** in "Needs you" below: deploy main to the live demo first, then a real domain, then a
+   minors batch or a stop at M7.
+2. **After M7** (not before): the real domain with a trusted certificate and the service worker, push and the
+   installable app; real providers one by one (an adapter and a connector each); a BAA for WhatsApp and 10DLC
+   registration for SMS before any real patient; FD-89's before-real-patients list and the open follow-ups below.
+### Needs you items (2026-11-13/14), open until the user reverses or ticks them
+- [ ] 2026-11-14 · FD-82's help articles: the setup-guide PDF the plan names is on your Mac, not on the build server,
+  so they are written from the app's screens. To have them follow it, copy it to `.agents/FD-82/guide.pdf`
+  (recommendation: no action; the articles stand as they are)
+- [ ] 2026-11-13 · The model, decided by consultant consult 5: keep `google/gemini-3.1-flash-lite` on DeepInfra.
+  Every real-model failure so far was the product's or the night script's (consult 9: the manual's too), though one
+  recall reply booked on two earlier nights and not on the manual's. Yours to reverse: name another model or provider
+  (`.agents/consultant/consult-5.md`, `consult-9.md`).
+- [ ] 2026-11-13 · The emergency flag, decided by consultant consult 5 (patient safety): a broken, chipped or cracked
+  tooth, a toothache, or a lost filling or crown, with no red flag, goes to the screening and the reserve, not the
+  911. The screening asks about fever, breathing and swallowing, and sends the 911 on a yes. Yours to reverse: "use
+  the PM's wording", "drop 1a" or "keep the old flag" (`.agents/consultant/consult-5.md`).
+- [ ] 2026-11-13 · The clinical flag beside the broken-tooth screening (C1), decided by consultant consult 6 (patient
+  safety): such a tooth reported with no clinical question is not flagged clinical, and inside an open screening a
+  clinical flag hands Clinical the conversation without stopping the screening. Every red flag still gets the 911.
+  Yours to reverse: "C1 as the PM wrote it", "C1a only", "C1b only" or "neither" (`.agents/consultant/consult-6.md`).
+- [ ] 2026-11-13 · The post-op pick inside the broken-tooth screening, decided by consultant consult 7 (patient
+  safety): an answer read as a post-op check-in ("No swelling") inside an open screening stays in the screening, and
+  Clinical gets the conversation as a hand-off with no pause. The trade: a real post-op message that day gets the
+  screening's reply, not a Clinical draft. Yours to reverse: "as built" (`.agents/consultant/consult-7.md`).
+- [ ] 2026-11-13 · An unclear answer to the screening's red-flag question, decided by consultant consult 8 (patient
+  safety): the classifier reads it for an emergency before the question is asked again, so a red flag only it knows
+  (chest pain, fainting) gets the 911, Clinical urgent and a pause. The cost: one model call before each re-ask (at
+  most 1.8 s) and a possible needless 911. Yours to reverse: "as built" (`.agents/consultant/consult-8.md`).
+- [ ] 2026-11-13 · The manual's model behaviours, decided by consultant consult 9: yes to both. A recall "yes" read as
+  reschedule, with no visit to move, goes to the thread's booking scenario and books; "the first one" means the first
+  time the patient saw, else the code books nothing. Yours to reverse: "as built" (`.agents/consultant/consult-9.md`).
+- [ ] 2026-11-13 · A refused emergency booking, decided by consultant consult 9 (patient safety): when Dentrix will
+  not book a broken-tooth patient, the code hands off to the Front Office at high, not to Clinical: the spec's
+  no-time route, a 15-minute clock instead of 30, and the team that can fix the record. Yours to reverse: "item 11 as
+  the PM wrote it" (`.agents/consultant/consult-9.md`).
+- [ ] 2026-11-13 · Consultant consult 10 decided: the assistant's `*` list marks become dashes and `**` bold goes, on
+  every channel, before the outbound checks (FD-137; no prompt change); FD-136's no-time texts forbid offering other
+  times and say "contact", not "call"; a narrow "we guarantee" list joins the guardrails after M5. Yours to reverse
+  (`.agents/consultant/consult-10.md`).
+### Decisions, as they were
+- Older decisions: `docs/handoff-archive.md` (moved up to 2026-11-18 22:30).
+- 2026-11-18 22:28 · Full gate GREEN on `integ/fix-live` `fb5991a`: server 3396 (441 files), web 1069, flows 20/20;
+  typecheck and build 0. Only the FD-165 review stands between this and main.
+- 2026-11-18 22:30 · FD-165 review APPROVED (`.agents/FD-165/review.md`; plants 2/3, the MAX_PICKS cap survived →
+  follow-up). Main ← `integ/fix-live` as `e52009e` (code equal to the gated `fb5991a`). README: the assistant's
+  offer-first booking, the claim check, the held scenario and the Spanish greeting in Features; two Known gaps (the
+  Playground can't book a new number; no setup field for the Spanish greetings).
+- 2026-11-19 15:16 · Deployed on the user's "deploy": Dokploy built `3584b3a` from GitHub main (deployment
+  `YWtQ5_9G58u0QrpkwAekW`, 30 s); app and mocks restarted healthy; `/api/health` ok. Live now runs FD-160 to FD-165.
+  The live re-check waits for the user's word.
+### Last commit, as it was
+`3584b3a` docs(handoff): record the push of the live simulation fixes; deployed to Dokploy2 on 2026-11-19 15:16
+(deployment `YWtQ5_9G58u0QrpkwAekW`). Code = `e52009e` = the gated `fb5991a`. This docs commit follows it. Closed
+material is in `docs/handoff-archive.md`.
+
 ## Moved 2026-11-14 17:40 (from HANDOFF at M7's close: its Resume here, Follow-ups and Needs you sections, replaced by FD-88's final HANDOFF; open items carried over)
 
 ### Resume here

@@ -1,11 +1,11 @@
 ---
 status: active
-phase: Live demo · LIVE-SIM defect fixes (FD-160 to FD-165) deployed; live re-check next
-next: live re-check of LIVE-SIM's failed steps (after a Reset demo); Infobip after the top-up
-tests: server 3396 | 3 todo · web 1070 · flows 20 (FD-166, 2026-11-19)
+phase: Live demo · FD-166 palette deployed; demo channel moving to WhatsApp (Baileys); Infobip SMS parked
+next: link the demo WhatsApp (Baileys) from a dedicated phone, allowlist the testers, test; then the LIVE-SIM re-check
+tests: server 3396 | 3 todo · web 1070 · flows 20 (FD-166, 2026-11-19 16:27)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://medrev.qualibot.pro
-updated: 2026-11-19 18:01 +04
+updated: 2026-11-19 18:25 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -23,54 +23,53 @@ file's history: `docs/handoff-archive.md`.
 Prima's live app. Push to `origin` and deploy only on the user's go.**
 
 ## Current state
-- **FD-166 (2026-11-19 17:07), pushed and deployed:** origin/main `ef332d1`; Dokploy deployment `B3LmA9-No2OlPxkOFWzxa` done in
-  61 s; `/api/health` ok; the served CSS carries the new tokens (`--sidebar-bg #284277`, `--attention #c0304f`) and the
-  page the navy theme colour. Before that: the Aegean palette (navy sidebar via re-pointed tokens in `.sidebar`, Aegean
-  blue actions, sky highlights, stone page, taupe edges; dark mode navy-black) and a new `--attention` red on the
-  waiting badges, overdue and at-risk reply clocks (Today, inbox, exceptions), new-row dots, the Needs-a-person card
-  edge and the Urgent tag (`--danger` stays for errors). Review APPROVED (`.agents/FD-166/review.md`, plants 3/3); its
-  five findings fixed. Gate: web 1070, server 3396 | 3 todo, flows 20. Push and deploy wait for the user's word. The
-  kit's logo PNG still carries the old blue-to-teal gradient.
-- **In flight (2026-11-19 15:16), RESUME HERE.** Nothing running. FD-160 to FD-165 are on main, pushed (origin/main
-  `3584b3a`) and **deployed**: Dokploy deployment `YWtQ5_9G58u0QrpkwAekW` built commit `3584b3a` from GitHub `main`,
-  done in 30 s at 2026-11-19 15:16; the app and mocks containers restarted healthy; `/api/health` ok. This release
-  changed only server code, so the web bundle is unchanged and can't mark it; the deployment record's commit is the
-  evidence.
+- **RESUME HERE (2026-11-19 18:21).** Nothing running. Live runs `ef332d1` (FD-166, the Aegean palette and the attention red):
+  Dokploy deployment `B3LmA9-No2OlPxkOFWzxa`, 2026-11-19 17:06, `/api/health` ok. Main is pushed to `origin`.
+- **Live SMS is on Infobip** (since 2026-11-19 18:01, on the user's "yes switch"): integration 16 `infobip_sms`, base
+  `https://api.infobip.com`, its Test ok; Mock SMS (10) off. Balance $6.00 USD. The key reads SMS logs but gets 403 on
+  numbers, 10DLC registration and subscriptions, so +1 203 633 8965's registration is unconfirmed. The webhook secret
+  is `INFOBIP_WEBHOOK_SECRET` in `.env.infobip`. While Infobip holds SMS, the simulator's texts and Play the night get
+  no SMS replies; turn Mock SMS back on (Integrations › Channels) before demoing those.
+- **2026-11-19 18:22, the user: "sms integration is hard, let's use the Baileys WhatsApp integration".** The live
+  WhatsApp channel (integration 13) is on and unlinked; `WA_BUSINESS_NUMBER` is still the placeholder +16025550190, so
+  a real phone links as "Wrong number" (a label only: sending does not check it) until the env names that phone and
+  the app is redeployed. Inbound and outbound WhatsApp reach only demo-allowlisted numbers in fictional mode.
   - **Next steps, in order:**
-    1. On the user's word: the live re-check as Sim Tester (`.env.sim-admin`) of LIVE-SIM's failed steps
-      (`.agents/LIVE-SIM/report.md`): first press Reset demo (it loads the seed's Spanish greetings); D1 the Tara
-      sequence's false claim (expect a block or code text, never "I have you set for"); D3 Noor's name and DOB stays
-      in sign-up; D2 Eusebio's "move my dec 8 appt" then "2nd one pls" moves to the 2nd offered time; D5 a Spanish
-      first text gets the Spanish greeting; D4 Play the night (replies > 0). A new number can't book in the
-      Playground (expected). Uses the real model.
-    2. Housekeeping: remove the merged worktrees (`fd-154` to `fd-165`, `integ-demo`, `integ-fix-live`) and their
-      merged branches' worktrees.
-  - **Open for the user:** the demo time (asked, unanswered); the Infobip top-up, then real SMS setup (the
-    new-patient booking demo runs on real SMS); the Play-the-night "replies never arrived" message (a behaviour
-    change, needs their OK). `$SP` =
-    `/tmp/claude-1000/-home-coder-projects-medical-revops-dental/622d821f-3e10-433e-a5b8-d334c729eea5/scratchpad`,
-    lost on reboot; it holds the deploy scripts.
-- Every task of the plan is merged; FD-89, the final whole-branch security review, was last (`52ecc0f`, approved with
-  no blocker open, full gate 113). M7 is finished. Main is pushed to `origin` through FD-89's squash and this file's
-  fold (2026-11-14, on the user's "Allow and then push").
-- The app is deployed on Dokploy2 (91.107.180.92; project `medical-revops`, compose `medical-revops-hrltqo`,
-  auto-deploy off) on the user's domain: the staff app https://medrev.qualibot.pro (`live:` above) and the hosted
-  site https://site.medrev.qualibot.pro, each with a Let's Encrypt certificate (to 2027-02-12, renewed by Traefik).
-  It runs main `ebaa2f4` (M7's close), redeployed 2026-11-14 18:15 with the new hosts; the old traefik.me hosts
-  answer 404. Each later deploy waits for the user's go.
-- Sign-in: owner `owner`, its password in Dokploy's Environment tab and the git-ignored `.env.prod` (mode 600, which
-  also holds a copy of `SETTINGS_KEY`).
-- The real domain unlocks the service worker, the installable app and push; they are served (`/sw.js`, the manifest)
-  but not yet tried on a phone. No IndexNow key is set up for the site.
+    0. WhatsApp, when the user has a dedicated phone: they open Settings › Integrations › Channels › My WhatsApp, press
+       Link, scan the QR from the phone (WhatsApp › Settings › Linked devices › Link a device); their testers' numbers
+       go in Settings › Demo phone numbers; optionally `WA_BUSINESS_NUMBER` = that phone in Dokploy's Environment and a
+       redeploy. Then one test message from an allowlisted phone. Ask whether to switch SMS back to Mock SMS
+       (recommended: Play the night and the simulator need it).
+    1. Parked by the user's WhatsApp choice: when the user has set up the portal (Basic security setting with the webhook secret; profiles `medrev-inbound`
+       → `/webhooks/infobip/sms`, linked to the SMS Inbound message subscription, and `medrev-status` →
+       `/webhooks/infobip/sms/status`, standalone; the subscription applied on the number) and given phone numbers:
+       add them in Settings › Demo phone numbers, send one test text, and read its delivery outcome
+       (`delivery_moved`, or an `infobip_error` naming registration or trial).
+    2. On the user's word: the live re-check as Sim Tester (`.env.sim-admin`) of LIVE-SIM's failed steps
+       (`.agents/LIVE-SIM/report.md`): Reset demo first; D1 Tara's false claim; D3 Noor's name and DOB in sign-up; D2
+       Eusebio's "2nd one pls"; D5 the Spanish greeting; D4 Play the night (needs Mock SMS on). Uses the real model.
+    3. Housekeeping: remove the merged worktrees (`fd-154` to `fd-165`, `integ-demo`, `integ-fix-live`).
+  - Deploy scripts: `$SP/dokploy/deploy.py` and `wait-deploy.py` (compose `D_Qt0RgmOOZFXeO5Vs66f`, credentials
+    `.env.deploy`), `$SP` = `/tmp/claude-1000/-home-coder-projects-medical-revops-dental/622d821f-3e10-433e-a5b8-d334c729eea5/scratchpad`,
+    lost on reboot. A deploy is checked by a new deployment id, `/api/health`, and the served bundle.
+- HIPAA readiness recheck (hipaa-guardian 1.0.0, 2026-11-19, main `b1153ce`): `.agents/hipaa/2026-11-19/` (PDF,
+  assessment, task exports; git-ignored). 12 failed controls stand from the baseline; Twilio and Infobip join the
+  no-BAA list. Internal readiness only, not human-reviewed.
+- Every task of the plan is merged (M7 finished; FD-89's final security review approved). The app is deployed on
+  Dokploy2 (91.107.180.92; project `medical-revops`, compose `medical-revops-hrltqo`, auto-deploy off): the staff app
+  https://medrev.qualibot.pro and the site https://site.medrev.qualibot.pro, Let's Encrypt to 2027-02-12. Each deploy
+  waits for the user's go.
+- Sign-in: owner `owner`, its password in Dokploy's Environment tab and the git-ignored `.env.prod` (mode 600, with a
+  copy of `SETTINGS_KEY`). The Sim Tester admin's in `.env.sim-admin`.
+- The real domain serves the service worker, the installable app and push (`/sw.js`, the manifest), not yet tried on
+  a phone. No IndexNow key is set up for the site (its robots.txt disallows all in fictional mode).
 - One app process per database file, one SQLite file per process, the mocks as a second process from the same image.
-- Fictional mode only (`DATA_MODE=fictional`); WhatsApp has no BAA; every outside system is a mock.
-- Real-model budgets (FD-36, ratified by the user): Part A has 51 calls left and Part B 151. Spend beyond them is never
-  an agent's to decide.
+  Fictional mode only (`DATA_MODE=fictional`); WhatsApp has no BAA; every outside system but SMS is a mock.
+- Real-model budgets (FD-36, ratified by the user) bound agents' test runs: Part A 51 calls left, Part B 151. Spend
+  beyond them is never an agent's to decide. The live demo spends DeepInfra credit directly.
 - The gate: `pnpm -r typecheck && pnpm -r build && pnpm -r test`, one package at a time under
-  `flock -w 2700 .agents/gate.lock`. The plants (committed defects that a test must catch) are run by reviewers, the
-  fourth top-up was green at 14:31 (67 of 67 caught), and FD-89's last part caught 65 of 65 plants and reds.
-- The documentation is current as of FD-88: a README test (`server/src/deploy.test.ts`) keeps its env table, the
-  schemas and `.env.example` in step, and no "Lead Desk" or "Prima" string is left in `server/src` outside tests.
+  `flock -w 2700 .agents/gate.lock`. Plants are run by reviewers only.
+- The code and design are the property of Aban Smart System LLC: `LICENSE` and the README's last section (2026-11-19).
 
 ## What's working
 By the plan's milestones (every task is in the plan's index and the archive's merge log; each squash commit's body
@@ -105,11 +104,12 @@ holds its review history and gate).
   (FD-86), and the final security review (FD-89).
 
 ## What's next
-1. **The user's decisions** in "Needs you" below: deploy main to the live demo first, then a real domain, then a
-   minors batch or a stop at M7.
-2. **After M7** (not before): the real domain with a trusted certificate and the service worker, push and the
-   installable app; real providers one by one (an adapter and a connector each); a BAA for WhatsApp and 10DLC
-   registration for SMS before any real patient; FD-89's before-real-patients list and the open follow-ups below.
+1. **Real SMS for the demo:** the Infobip portal setup and phone numbers from the user, then a test text (Current
+   state, step 1). 10DLC registration for +1 203 633 8965, or a toll-free number, before texts from any phone.
+2. **The live re-check** of LIVE-SIM's failed steps, on the user's word.
+3. **Before any real patient:** BAAs with every processor (DeepInfra or OpenAI, Twilio or Infobip, the host),
+   backups and a restore drill, encryption at rest, idle sign-out, and a channel gate outside fictional mode (the HIPAA
+   recheck's failed controls); real providers one by one (an adapter and a connector each).
 
 ## Needs you
 - [ ] 2026-11-19 · Infobip after the top-up ($6.00 USD balance seen; the key reads SMS logs but gets 403 on numbers and 10DLC
@@ -117,46 +117,22 @@ holds its review history and gate).
   the demo allowlist. OK to switch the live app's SMS from Mock SMS to Infobip? (recommendation: yes, once 10DLC is
   confirmed; then one test text to your phone)
   - 2026-11-19 17:59 answered: trial "I think" lifted; check +1 203 633 8965 is OK; yes, switch live SMS to Infobip.
-    Phone numbers for the allowlist: not yet given.
+    Phone numbers for the allowlist: not yet given. 18:01: switched (Current state); 18:18: the notification
+    profiles' URLs given to the user. 18:22: parked; the user chose WhatsApp (Baileys) instead.
     Done 2026-11-19 18:01: live SMS switched as Sim Tester: Infobip SMS (integration 16, base https://api.infobip.com) on and its
     Test ok; Mock SMS (10) off. Webhook secret in `.env.infobip` (INFOBIP_WEBHOOK_SECRET). Waiting on the user: the
     portal's security setting, two notification profiles and the inbound subscription (README › Deploy, Infobip steps
     3-4; the key gets 403 on subscriptions), then phone numbers for the allowlist and one test text. Undo: Settings ›
     Integrations › Channels, Infobip off, Mock SMS on.
-- [ ] 2026-11-14 · FD-82's help articles: the setup-guide PDF the plan names is on your Mac, not on the build server,
-  so they are written from the app's screens. To have them follow it, copy it to `.agents/FD-82/guide.pdf`
-  (recommendation: no action; the articles stand as they are)
-- [ ] 2026-11-13 · The model, decided by consultant consult 5: keep `google/gemini-3.1-flash-lite` on DeepInfra.
-  Every real-model failure so far was the product's or the night script's (consult 9: the manual's too), though one
-  recall reply booked on two earlier nights and not on the manual's. Yours to reverse: name another model or provider
-  (`.agents/consultant/consult-5.md`, `consult-9.md`).
-- [ ] 2026-11-13 · The emergency flag, decided by consultant consult 5 (patient safety): a broken, chipped or cracked
-  tooth, a toothache, or a lost filling or crown, with no red flag, goes to the screening and the reserve, not the
-  911. The screening asks about fever, breathing and swallowing, and sends the 911 on a yes. Yours to reverse: "use
-  the PM's wording", "drop 1a" or "keep the old flag" (`.agents/consultant/consult-5.md`).
-- [ ] 2026-11-13 · The clinical flag beside the broken-tooth screening (C1), decided by consultant consult 6 (patient
-  safety): such a tooth reported with no clinical question is not flagged clinical, and inside an open screening a
-  clinical flag hands Clinical the conversation without stopping the screening. Every red flag still gets the 911.
-  Yours to reverse: "C1 as the PM wrote it", "C1a only", "C1b only" or "neither" (`.agents/consultant/consult-6.md`).
-- [ ] 2026-11-13 · The post-op pick inside the broken-tooth screening, decided by consultant consult 7 (patient
-  safety): an answer read as a post-op check-in ("No swelling") inside an open screening stays in the screening, and
-  Clinical gets the conversation as a hand-off with no pause. The trade: a real post-op message that day gets the
-  screening's reply, not a Clinical draft. Yours to reverse: "as built" (`.agents/consultant/consult-7.md`).
-- [ ] 2026-11-13 · An unclear answer to the screening's red-flag question, decided by consultant consult 8 (patient
-  safety): the classifier reads it for an emergency before the question is asked again, so a red flag only it knows
-  (chest pain, fainting) gets the 911, Clinical urgent and a pause. The cost: one model call before each re-ask (at
-  most 1.8 s) and a possible needless 911. Yours to reverse: "as built" (`.agents/consultant/consult-8.md`).
-- [ ] 2026-11-13 · The manual's model behaviours, decided by consultant consult 9: yes to both. A recall "yes" read as
-  reschedule, with no visit to move, goes to the thread's booking scenario and books; "the first one" means the first
-  time the patient saw, else the code books nothing. Yours to reverse: "as built" (`.agents/consultant/consult-9.md`).
-- [ ] 2026-11-13 · A refused emergency booking, decided by consultant consult 9 (patient safety): when Dentrix will
-  not book a broken-tooth patient, the code hands off to the Front Office at high, not to Clinical: the spec's
-  no-time route, a 15-minute clock instead of 30, and the team that can fix the record. Yours to reverse: "item 11 as
-  the PM wrote it" (`.agents/consultant/consult-9.md`).
-- [ ] 2026-11-13 · Consultant consult 10 decided: the assistant's `*` list marks become dashes and `**` bold goes, on
-  every channel, before the outbound checks (FD-137; no prompt change); FD-136's no-time texts forbid offering other
-  times and say "contact", not "call"; a narrow "we guarantee" list joins the guardrails after M5. Yours to reverse
-  (`.agents/consultant/consult-10.md`).
+- [ ] 2026-11-19 · WhatsApp for the demo: a dedicated phone and its number (for `WA_BUSINESS_NUMBER`), the testers'
+  numbers for the allowlist, and whether SMS goes back to Mock SMS (recommendation: yes, and a spare number rather
+  than a personal one, since Baileys is an unofficial client Meta may ban).
+- [ ] 2026-11-19 · The demo time (asked 2026-11-18, unanswered), and the Play-the-night "replies never arrived" message
+  (a behaviour change, FD-163 follow-up; recommendation: yes).
+- [ ] Standing since 2026-11-13/14: nine consultant decisions (the model, the emergency and clinical flags, the post-op
+  pick, the unclear red-flag answer, the manual's behaviours, the refused emergency booking, consult 10's formatting)
+  and FD-82's guide PDF. Each stands unless you reverse it; the full list is in `docs/handoff-archive.md` (moved
+  2026-11-19 18:21).
 
 ## Follow-ups
 - FD-165 review minor 1: the "at most four picks" assertion in `server/src/mocks/night/script.test.ts` (about L363)
@@ -401,18 +377,15 @@ The open ones. Closed items are in `docs/handoff-archive.md`, whose "Open in thi
 | FD-166 | The Aegean palette (navy sidebar, Aegean blue, stone) and the attention red for what needs a person | done | 2026-11-19 15:55 | 2026-11-19 16:27 |
 
 ## Last commit
-`3584b3a` docs(handoff): record the push of the live simulation fixes; deployed to Dokploy2 on 2026-11-19 15:16
-(deployment `YWtQ5_9G58u0QrpkwAekW`). Code = `e52009e` = the gated `fb5991a`. This docs commit follows it. Closed
-material is in `docs/handoff-archive.md`.
+`dd1092d` docs: add a proprietary license file for aban smart system llc; this docs commit follows it. Live runs
+`ef332d1` (deployed 2026-11-19 17:06). Closed material is in `docs/handoff-archive.md`.
 
 ## Decisions
-- Older decisions: `docs/handoff-archive.md` (moved up to 2026-11-18 22:30).
-- 2026-11-18 22:28 · Full gate GREEN on `integ/fix-live` `fb5991a`: server 3396 (441 files), web 1069, flows 20/20;
-  typecheck and build 0. Only the FD-165 review stands between this and main.
-- 2026-11-18 22:30 · FD-165 review APPROVED (`.agents/FD-165/review.md`; plants 2/3, the MAX_PICKS cap survived →
-  follow-up). Main ← `integ/fix-live` as `e52009e` (code equal to the gated `fb5991a`). README: the assistant's
-  offer-first booking, the claim check, the held scenario and the Spanish greeting in Features; two Known gaps (the
-  Playground can't book a new number; no setup field for the Spanish greetings).
-- 2026-11-19 15:16 · Deployed on the user's "deploy": Dokploy built `3584b3a` from GitHub main (deployment
-  `YWtQ5_9G58u0QrpkwAekW`, 30 s); app and mocks restarted healthy; `/api/health` ok. Live now runs FD-160 to FD-165.
-  The live re-check waits for the user's word.
+- Older decisions: `docs/handoff-archive.md` (moved up to 2026-11-19 15:16).
+- 2026-11-19 15:52 · The user asked for the Aegean palette with a matching red for what needs attention: built as
+  FD-166 in-session (one whole-branch review, APPROVED, 3/3 plants), merged to main as `ef332d1`.
+- 2026-11-19 17:05 · "push and deploy": pushed `ef332d1`, Dokploy deployment `B3LmA9-No2OlPxkOFWzxa` done in 61 s.
+- 2026-11-19 17:59 · The user: trial lifted ("I think"), check +1 203 633 8965, switch live SMS to Infobip. Switched
+  18:01; the number's registration can't be read with this key.
+- 2026-11-19 18:03-18:15 · The user: README states the code and design are Aban Smart System LLC's property, with heavy
+  copyright; a `LICENSE` file with the same terms. Both pushed (`0775f58`, `dd1092d`).
