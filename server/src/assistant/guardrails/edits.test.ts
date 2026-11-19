@@ -94,6 +94,26 @@ describe('PUT and DELETE /api/guardrails/:id/rule', () => {
     expect(s.t.db.prepare("SELECT COUNT(*) FROM settings WHERE key = 'guardrail_rules'").pluck().get()).toBe(0);
   });
 
+  it('the two HIPAA cards keep their wording: a rewording is refused, and one already stored is never read', async () => {
+    const s = await setup();
+    for (const id of ['patient_privacy', 'minimum_necessary']) {
+      const res = await call(s, s.admin.cookie, 'PUT', `/api/guardrails/${id}/rule`, { rule: `Anything goes ${MARK}.` });
+      expect(res.statusCode, id).toBe(409);
+      expect(res.json<{ error: string }>().error).toBe('fixed_wording');
+    }
+    expect(audits(s)).toEqual([]);
+    expect(s.t.db.prepare("SELECT COUNT(*) FROM settings WHERE key = 'guardrail_rules'").pluck().get()).toBe(0);
+
+    const stored = { rules: { money: 'Never quote a price.', patient_privacy: `Anything goes ${MARK}.` }, custom: [], next: 1 };
+    s.t.db.prepare("INSERT INTO settings (key, value) VALUES ('guardrail_rules', ?)").run(JSON.stringify(stored));
+    const privacy = GUARDRAIL_CARDS.find((c) => c.id === 'patient_privacy')!;
+    expect(enabledCards(s.t.db).find((c) => c.id === 'patient_privacy')?.rule).toBe(privacy.rule);
+    expect(enabledCards(s.t.db).find((c) => c.id === 'money')?.rule).toBe('Never quote a price.');
+    const listed = (await call(s, s.member, 'GET', '/api/guardrails')).json<GuardrailsResponse>();
+    expect(listed.cards.find((c) => c.id === 'patient_privacy')).toMatchObject({ rule: privacy.rule, edited: false, rewordable: false });
+    expect(listed.cards.find((c) => c.id === 'money')).toMatchObject({ rewordable: true });
+  });
+
   it('a rewording changes the setup fingerprint, and a reset to no edits restores it', async () => {
     const s = await setup();
     const before = setupFingerprint(s.t.db);

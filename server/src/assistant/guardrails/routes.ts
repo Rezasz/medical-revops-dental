@@ -22,7 +22,7 @@ import {
   saveGuardrailToggles,
   type CustomGuardrail,
 } from '../settings.js';
-import { GUARDRAIL_CARDS, type GuardrailCard, type GuardrailId } from './cards.js';
+import { FIXED_WORDING, GUARDRAIL_CARDS, type GuardrailCard, type GuardrailId } from './cards.js';
 import { fixedMessage } from './messages.js';
 import { tryHits } from './try.js';
 
@@ -83,6 +83,7 @@ function guardrailsView(db: Db): GuardrailsResponse {
       rule: edits.rules[c.id] ?? c.rule,
       default_rule: c.rule,
       edited: edits.rules[c.id] !== undefined,
+      rewordable: !FIXED_WORDING.has(c.id),
       team: team ? { key: team.key, name: team.name } : null,
       team_key: c.team,
       priority: c.priority,
@@ -161,6 +162,10 @@ export async function guardrailRoutes(app: FastifyInstance, deps: AppDeps): Prom
     if (!card) {
       logged(req, route, started, 404);
       return sendError(reply, 404, 'not_found');
+    }
+    if (!reset && FIXED_WORDING.has(card.id)) {
+      logged(req, route, started, 409);
+      return sendError(reply, 409, 'fixed_wording');
     }
     let rule: string | null = null;
     if (!reset) {

@@ -5,7 +5,7 @@
 import { z } from 'zod';
 import type { AssistantSettings } from '../contracts.js';
 import type { Db } from '../db/core.js';
-import { GUARDRAIL_CARDS, type GuardrailCard, type GuardrailId } from './guardrails/cards.js';
+import { FIXED_WORDING, GUARDRAIL_CARDS, type GuardrailCard, type GuardrailId } from './guardrails/cards.js';
 
 const ASSISTANT_KEY = 'assistant';
 const GUARDRAILS_KEY = 'guardrails';
@@ -95,8 +95,9 @@ const customSchema = z.strictObject({
   rule: GuardrailRule,
   team_key: z.string().min(1).max(32).nullable(),
 });
+const REWORDABLE_IDS = GUARDRAIL_IDS.filter((id) => !FIXED_WORDING.has(id)) as [GuardrailId, ...GuardrailId[]];
 const editsSchema = z.strictObject({
-  rules: z.partialRecord(z.enum(GUARDRAIL_IDS), GuardrailRule),
+  rules: z.partialRecord(z.enum(REWORDABLE_IDS), GuardrailRule),
   custom: z.array(customSchema).max(MAX_CUSTOM_GUARDRAILS),
   /** the next custom card's number: a deleted card's id is never handed out again */
   next: z.number().int().min(1),
@@ -114,7 +115,7 @@ export function getGuardrailEdits(db: Db): GuardrailEdits {
   const row = raw !== null && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   const storedRules = row.rules !== null && typeof row.rules === 'object' ? (row.rules as Record<string, unknown>) : {};
   const rules: GuardrailEdits['rules'] = {};
-  for (const id of GUARDRAIL_IDS) {
+  for (const id of REWORDABLE_IDS) {
     const rule = GuardrailRule.safeParse(storedRules[id]);
     if (rule.success) rules[id] = rule.data;
   }

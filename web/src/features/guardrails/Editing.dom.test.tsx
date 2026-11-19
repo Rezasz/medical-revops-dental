@@ -15,6 +15,7 @@ const MONEY: GuardrailCardView = {
   rule: 'Never give a price.',
   default_rule: 'Never give a price.',
   edited: false,
+  rewordable: true,
   team: { key: 'billing', name: 'Billing' },
   team_key: 'billing',
   priority: 'normal',
@@ -64,6 +65,12 @@ describe('a card rule', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await screen.findByText(/^Not saved:/);
     expect(screen.getByRole('textbox', { name: 'Money rule' })).toBeTruthy();
+  });
+
+  it('a card with fixed wording offers an admin no Edit, and says why', () => {
+    grid({ ...MONEY, rewordable: false }, true);
+    expect(screen.queryByRole('button', { name: 'Edit the Money rule' })).toBeNull();
+    expect(screen.getByText('Fixed wording')).toBeTruthy();
   });
 
   it('staff see the rule and no Edit', () => {

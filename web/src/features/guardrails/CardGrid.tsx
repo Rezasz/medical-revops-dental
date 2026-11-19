@@ -55,7 +55,8 @@ export function CardGrid({ cards, admin, busy, onSwitch, onSaveRule, onResetRule
               {(c.edited || admin) && (
                 <div className="gr-card__edit">
                   {c.edited && <Tag tone="gold">Reworded</Tag>}
-                  {admin && (
+                  {admin && !c.rewordable && <Tag>Fixed wording</Tag>}
+                  {admin && c.rewordable && (
                     <Button small variant="ghost" aria-label={`Edit the ${c.title} rule`} onClick={() => setEditing(c.id)}>
                       Edit
                     </Button>

@@ -17,7 +17,7 @@ Ten of them read **Always on**. Only **Off-topic** has a switch, and only admins
 
 ## Reword a rule
 
-Admins see **Edit** on every card. Change the sentence, then **Save**: the assistant reads your wording from its next message on. A changed card reads **Reworded**, and **Reset to default** brings the original back. Keep it to one sentence of at most 300 characters. Only the wording changes: the code checks, the team, the message the card sends and its switch stay as they are, so rewording **Emergencies** never stops the 911 message.
+Admins see **Edit** on every card but **Patient privacy** and **Only what's needed**, which read **Fixed wording**: no code check backs them, so their sentence is all that protects patients, and nobody can reword it. Change the sentence, then **Save**: the assistant reads your wording from its next message on. A changed card reads **Reworded**, and **Reset to default** brings the original back. Keep it to one sentence of at most 300 characters. Only the wording changes: the code checks, the team, the message the card sends and its switch stay as they are, so rewording **Emergencies** never stops the 911 message.
 
 ## Your own rules
 

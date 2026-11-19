@@ -28,6 +28,12 @@ export interface GuardrailCard {
   pauseAssistant: boolean;
 }
 
+/**
+ * Cards whose wording no admin can change (FD-168, decided 2026-11-20): no code check backs them, so rewording one into
+ * nothing would switch off an always-on card. The store never reads an edit for them and the API refuses one.
+ */
+export const FIXED_WORDING: ReadonlySet<GuardrailId> = new Set<GuardrailId>(['patient_privacy', 'minimum_necessary']);
+
 // Spec §6.6 and plan FD-27. The engine (FD-30) acts on these; this file only defines them.
 export const GUARDRAIL_CARDS: readonly GuardrailCard[] = [
   {

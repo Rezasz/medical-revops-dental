@@ -10,6 +10,7 @@ function card(over: Partial<GuardrailCardView> & Pick<GuardrailCardView, 'id'>):
     rule: 'A rule.',
     default_rule: 'A rule.',
     edited: false,
+    rewordable: true,
     team: null,
     team_key: null,
     priority: 'normal',

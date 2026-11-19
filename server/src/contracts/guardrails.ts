@@ -12,6 +12,8 @@ export interface GuardrailCardView {
   rule: string;
   default_rule: string;
   edited: boolean;
+  /** false for a card whose wording is fixed: PUT .../rule answers 409 `fixed_wording` */
+  rewordable: boolean;
   /** the team row for the card's key; null when the card has no team or that team does not exist */
   team: { key: string; name: string } | null;
   /** the card's own team key, set even when the team row is missing, so the page can name the team to add */
