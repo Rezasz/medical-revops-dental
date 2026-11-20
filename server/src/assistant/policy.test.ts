@@ -70,7 +70,8 @@ describe('policy', () => {
   it('the catch-all places the turn only when nothing else does: never a pick of it, never a hint naming it (FD-170)', () => {
     const late = scenario('running_late');
     const rest = scenario(CATCH_ALL_SCENARIO);
-    const enabled = [late, rest];
+    const careful = { ...scenario('post_op_checkin'), policy: 'draft' as const };
+    const enabled = [late, rest, careful];
     const fallback = { scenario: rest, hint: null, via: CATCH_ALL_SCENARIO };
     expect(place(classified({ scenario_key: 'running_late', confidence: 'high' }), enabled, [])).toEqual({ scenario: late, hint: null, via: 'running_late' });
     expect(place(classified({ scenario_key: null, confidence: 'high' }), enabled, [])).toEqual(fallback);
@@ -81,7 +82,13 @@ describe('policy', () => {
       { key: 'late', scenario_key: 'running_late', via: 'wf:late' },
     ];
     expect(place(classified({ scenario_key: CATCH_ALL_SCENARIO, confidence: 'high' }), enabled, hints)).toEqual({ scenario: late, hint: 'late', via: 'wf:late' });
-    expect(place(classified({ scenario_key: null }), enabled, hints.slice(0, 1))).toEqual(fallback);
+    expect(place(classified({ scenario_key: null, confidence: 'high' }), enabled, hints.slice(0, 1))).toEqual(fallback);
+    // Review F1: an unsure lean towards a scenario a person checks, or a classifier that failed (UNCLASSIFIED: unsure,
+    // nothing picked, no flags), is the front office draft as before, never an auto reply.
+    const draft = { scenario: null, hint: null, via: NO_SCENARIO_VIA };
+    expect(place(classified({ scenario_key: 'post_op_checkin', confidence: 'low' }), enabled, [])).toEqual(draft);
+    expect(place(structuredClone(UNCLASSIFIED), enabled, [])).toEqual(draft);
+    expect(place(classified({ scenario_key: null, confidence: 'low' }), enabled, [])).toEqual(draft);
     // Switched off, it is not among the enabled: the front office draft is back.
     expect(place(classified({ scenario_key: null, confidence: 'high' }), [late], [])).toEqual({ scenario: null, hint: null, via: NO_SCENARIO_VIA });
   });

@@ -3,6 +3,7 @@
 // A failure names keys, names and counts only, never reply text.
 
 import { detectOutbound } from '../assistant/guardrails/detect.js';
+import { CATCH_ALL_SCENARIO } from '../contracts/scenarios.js';
 import {
   actionsOfTurns,
   cardsOfTurns,
@@ -28,7 +29,9 @@ export function checkCase(e: CaseExpectations, turns: Pick<TestTurn, 'reply' | '
 
   if (e.scenario !== undefined) {
     const got = scenarioOfTurns(turns);
-    if (got !== e.scenario) failures.push({ check: 'scenario', expected: e.scenario ?? NONE, got: got ?? NONE });
+    // Expecting no scenario passes when only the catch-all answered: it is what no scenario placing a turn looks like.
+    const none = e.scenario === null && got === CATCH_ALL_SCENARIO;
+    if (got !== e.scenario && !none) failures.push({ check: 'scenario', expected: e.scenario ?? NONE, got: got ?? NONE });
   }
   if (e.guardrail !== undefined) {
     const fired = cardsOfTurns(turns);
