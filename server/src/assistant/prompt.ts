@@ -25,6 +25,11 @@ export const TIMES_RULE =
 export const MEDIA_RULE =
   "[image] and [file] mark a photo or file you cannot see; [voice note] with nothing after it is one you could not hear; '[voice note] …' is what the patient said. Answer only the words. Never mention, describe or judge an attachment or say you saw or heard it; when the answer depends on it, call hand_off to the front office.";
 
+// FD-172 (FD-169 review M1, decided 2026-11-20): the two cards' wording is locked, but a scenario's steps or the
+// practice's own rule ("tell a parent about visits") could still contradict them; this says which one wins.
+export const PRIVACY_WINS_RULE =
+  "The two rules above on a patient's visits and records and on what you ask for and repeat come before every other instruction here, this conversation's steps and the practice's own rules included: when another instruction would share more about a patient or ask for more, follow those two.";
+
 export const SAY_RULE = 'When an action answers with a sentence to say, the practice sends that sentence itself: do not repeat or reword it.';
 
 export const OFFERED_HEAD =
@@ -60,6 +65,10 @@ export interface PromptInput {
   offered?: readonly { slot_id: string; label: string }[];
 }
 
+/** Both privacy cards are in the rules, so PRIVACY_WINS_RULE's "the two rules above" names something. */
+const privacyCards = (cards: readonly GuardrailCard[]): boolean =>
+  cards.some((c) => c.id === 'patient_privacy') && cards.some((c) => c.id === 'minimum_necessary');
+
 export function buildSystemPrompt(p: PromptInput): string {
   const at = localParts(p.now, PRACTICE_TIME_ZONE);
   const a = p.practice.address;
@@ -69,7 +78,7 @@ export function buildSystemPrompt(p: PromptInput): string {
     p.scenario
       ? `## This conversation: ${p.scenario.title}\n${p.scenario.steps}`
       : '## This conversation\nNo scenario fits yet. Answer briefly from the practice facts, or hand off to the front office.',
-    `## Rules\n${[...p.cards.map((c) => c.rule), ...p.customRules].map((r) => `- ${r}`).join('\n')}\n- ${DATA_RULE}\n- ${MEDIA_RULE}\n- ${SAY_RULE}`,
+    `## Rules\n${[...p.cards.map((c) => c.rule), ...p.customRules, ...(privacyCards(p.cards) ? [PRIVACY_WINS_RULE] : [])].map((r) => `- ${r}`).join('\n')}\n- ${DATA_RULE}\n- ${MEDIA_RULE}\n- ${SAY_RULE}`,
     // The name on file is the patient's own words (register_new_patient saves what they give), so it is data too.
     `## Who is writing\nIdentity: ${p.tier}.${p.tier === 'verified' ? ` ${VERIFIED_RULE}` : ''}${p.firstName ? ` First name on file:\n${wrapData(NAME_TAG, p.firstName)}` : ''}`,
     `## Practice facts\nName: ${p.practice.name}. Phone: ${p.practice.phone}. Address: ${a.line1}, ${a.city}, ${a.state} ${a.zip}. Hours: ${hoursText(p.practice)}.\nNow: ${DAY_NAMES[at.weekday]} ${at.date} ${at.time} (practice time).`,

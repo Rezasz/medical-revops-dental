@@ -23,6 +23,10 @@ file's history: `docs/handoff-archive.md`.
 Prima's live app. Push to `origin` and deploy only on the user's go.**
 
 ## Current state
+- **2026-11-20 18:06 in flight:** FD-170+171 live (`7138702`, deployment `S9ebnPBobLzUTwos_wnfF` 14:39, health 200, Anything else
+  on/auto/front_office, From past chats answering). FD-172 committed on `fd-172-privacy-wins`; full gate (scratchpad
+  gate172.log) and its final review (general-purpose opus, high → `.agents/FD-172/review.md`) running. Next: 1) fix
+  findings; 2) merge to main; 3) ask before pushing and deploying FD-172.
 - **2026-11-20 04:30.** Live runs `73a2a76` (FD-167..169: the HIPAA cards, editable guardrails, the two HIPAA cards'
   wording locked), Dokploy deployment `JJc9jUj6c0epZwlQ0IQRB` 03:27, health 200. FD-170 (catch-all "Anything else")
   and FD-171 (answers learned from past chats) are built, reviewed twice, fixed and merged to main (not pushed). Gate:
@@ -57,12 +61,14 @@ wording locked (FD-168, FD-169), live on 2026-11-20.
 2. Re-run the test suites on the live model (real-model spend; ask first).
 3. The live re-check of LIVE-SIM's failed steps, on the user's word (`.agents/LIVE-SIM/report.md`).
 4. Before any real patient: BAAs with every processor, backups and a restore drill, encryption at rest, idle sign-out,
-   a channel gate outside fictional mode (the HIPAA recheck's failed controls).
+   a channel gate outside fictional mode.
 
 ## Needs you
-- [ ] 2026-11-20 · Push and deploy FD-170 (catch-all) and FD-171 (answers from past chats)? Both change what patients
+- [x] 2026-11-20 · Push and deploy FD-170 (catch-all) and FD-171 (answers from past chats)? Both change what patients
   receive; FD-171 sends past chats' text to the model. (recommendation: yes, after the gate)
-- [ ] 2026-11-20 · FD-169 review M1: the lock keeps the two HIPAA sentences in the prompt but does not make them win; a practice's own rule ("tell a parent about visits") could contradict Patient privacy. Add one fixed prompt line saying those two rules override every other rule? (recommendation: yes, as its own small change)
+  → 2026-11-20 14:37, the user: "Yes and yes". Pushing and deploying.
+- [x] 2026-11-20 · FD-169 review M1: the lock keeps the two HIPAA sentences in the prompt but does not make them win; a practice's own rule ("tell a parent about visits") could contradict Patient privacy. Add one fixed prompt line saying those two rules override every other rule? (recommendation: yes, as its own small change)
+  → 2026-11-20 14:37, the user: "Yes and yes". FD-172: the fixed prompt line; its deploy is asked separately.
 - [ ] 2026-11-19 · Infobip after the top-up ($6.00 USD balance seen; the key reads SMS logs but gets 403 on numbers and 10DLC
   registration): trial banner gone? 10DLC brand and campaign for +1 203 633 8965 registered? Your phone number(s) for
   the demo allowlist. OK to switch the live app's SMS from Mock SMS to Infobip? (recommendation: yes, once 10DLC is
@@ -267,12 +273,17 @@ wording locked (FD-168, FD-169), live on 2026-11-20.
 | FD-169 | Lock the wording of the Patient privacy and Only what's needed cards | done | 2026-11-20 03:08 | 2026-11-20 03:26 |
 | FD-170 | Catch-all "Anything else" scenario: AI replies on its own when no other scenario fits | done | 2026-11-20 03:28 | 2026-11-20 04:34 |
 | FD-171 | Learn from all chats: staff-approved Q&As from past conversations as knowledge | done | 2026-11-20 03:37 | 2026-11-20 04:34 |
+| FD-172 | Fixed prompt line: Patient privacy and Only what's needed outrank every other instruction | review | 2026-11-20 14:40 | |
 
 ## Last commit
 Main's merge of FD-170 and FD-171, then this docs commit; not pushed. Live runs `73a2a76` (deployed 2026-11-20 03:27).
 Closed material is in `docs/handoff-archive.md`.
 
 ## Decisions
+- 2026-11-20 16:59 · The user: this project stays Medical RevOps only. The HIPAA PDF only fed extra guardrail cards for
+  the demo; HIPAA readiness is not a workstream here. 17:59: "forget that plugin" (no plugin work).
+- 2026-11-20 14:37 · The user: "Yes and yes": push and deploy FD-170 and FD-171; add one fixed prompt line saying the
+  Patient privacy and Only what's needed cards override every other rule (FD-172).
 - 2026-11-20 03:08 · The user: lock the two HIPAA cards' wording (finding 6), then push and deploy FD-168 with it. FD-169.
 - 2026-11-20 03:17 · The user: "use previous chats as knowledge" means learn from all chats (not only the same patient's history). Recommended guard, to confirm in the design: staff approve each Q&A before it counts. FD-171.
 - 2026-11-20 03:17 · The user: a catch-all scenario for messages no other scenario matches, AI replies on its own (policy auto), on by default, cannot be deleted; today such messages get a staff draft. FD-170.
