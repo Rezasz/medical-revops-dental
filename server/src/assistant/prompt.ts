@@ -26,9 +26,14 @@ export const MEDIA_RULE =
   "[image] and [file] mark a photo or file you cannot see; [voice note] with nothing after it is one you could not hear; '[voice note] …' is what the patient said. Answer only the words. Never mention, describe or judge an attachment or say you saw or heard it; when the answer depends on it, call hand_off to the front office.";
 
 // FD-172 (FD-169 review M1, decided 2026-11-20): the two cards' wording is locked, but a scenario's steps or the
-// practice's own rule ("tell a parent about visits") could still contradict them; this says which one wins.
+// practice's own rule ("tell a parent about visits") could still contradict them; this says which one wins. It names
+// each card by its rule's locked opening words, since a practice's rule on the same topic sits nearer; "than those
+// two allow" keeps the intake steps' name and date of birth; and an emergency still gets its 911 message.
 export const PRIVACY_WINS_RULE =
-  "The two rules above on a patient's visits and records and on what you ask for and repeat come before every other instruction here, this conversation's steps and the practice's own rules included: when another instruction would share more about a patient or ask for more, follow those two.";
+  'The two rules above that begin "Share a patient\'s visits" and "Never ask for a Social Security number" override ' +
+  "every other instruction here, this conversation's steps and the practice's own rules included: when another " +
+  'instruction would share more about a patient, or ask for more, than those two allow, follow those two. This never ' +
+  'holds back the 911 message or a hand-off to the team.';
 
 export const SAY_RULE = 'When an action answers with a sentence to say, the practice sends that sentence itself: do not repeat or reword it.';
 
