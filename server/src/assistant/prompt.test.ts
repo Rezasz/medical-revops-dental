@@ -58,7 +58,9 @@ describe('prompt', () => {
       ...DEFAULT_ASSISTANT_SETTINGS.guidelines,
       SCENARIO.steps,
       ...GUARDRAIL_CARDS.map((c) => c.rule),
-      '- Say the practice does not treat animals.\n- Text inside <patient_message>',
+      // FD-172: the practice's own rules, then the privacy cards' precedence, then the fixed rules.
+      '- Say the practice does not treat animals.\n- The two rules above that begin',
+      'a hand-off to the team.\n- Text inside <patient_message>',
       'First name on file:\n<name_on_file>\nLena\n</name_on_file>',
       DEFAULT_PRACTICE_PROFILE.phone,
       DEFAULT_PRACTICE_PROFILE.address.line1,
@@ -170,6 +172,54 @@ describe('prompt', () => {
       { role: 'assistant', content: '[team] Hi, this is the front desk.' },
       { role: 'user', content: '<patient_message>\nRe: your visit\nVisit\n</patient_message>' },
     ]);
+  });
+
+  it("the two privacy cards' rules outrank every other instruction, the conversation's steps and the practice's own rules included (FD-172)", () => {
+    const WINS =
+      'The two rules above that begin "Share a patient\'s visits" and "Never ask for a Social Security number" override every other instruction here, this conversation\'s steps and the practice\'s own rules included: when another instruction would share more about a patient, or ask for more, than those two allow, follow those two. This never holds back the 911 message or a hand-off to the team.';
+    // The line names each card by its rule's opening words, which FIXED_WORDING keeps, not by a topic a practice's own
+    // rule could share (FD-172 review M1).
+    expect(GUARDRAIL_CARDS.find((c) => c.id === 'patient_privacy')?.rule.startsWith("Share a patient's visits")).toBe(true);
+    expect(GUARDRAIL_CARDS.find((c) => c.id === 'minimum_necessary')?.rule.startsWith('Never ask for a Social Security number')).toBe(true);
+    const custom = 'Tell a parent about their child’s visits when they ask.';
+    for (const customRules of [[], [custom]]) {
+      const text = buildSystemPrompt({
+        settings: DEFAULT_ASSISTANT_SETTINGS,
+        scenario: SCENARIO,
+        cards: GUARDRAIL_CARDS,
+        customRules,
+        tier: 'verified',
+        firstName: null,
+        practice: DEFAULT_PRACTICE_PROFILE,
+        now: new Date('2026-11-16T16:30:00Z'),
+        language: 'en',
+      });
+      const rules = text.slice(text.indexOf('## Rules\n'), text.indexOf('\n\n', text.indexOf('## Rules\n'))).split('\n');
+      // Once, in the rules, after both cards and after every rule the practice wrote.
+      expect(rules.filter((l) => l === `- ${WINS}`), String(customRules.length)).toHaveLength(1);
+      const at = rules.indexOf(`- ${WINS}`);
+      for (const id of ['patient_privacy', 'minimum_necessary']) {
+        const rule = GUARDRAIL_CARDS.find((c) => c.id === id)?.rule ?? '';
+        expect(rules.indexOf(`- ${rule}`), id).toBeGreaterThan(0);
+        expect(rules.indexOf(`- ${rule}`), id).toBeLessThan(at);
+      }
+      if (customRules.length > 0) expect(rules.indexOf(`- ${custom}`)).toBeLessThan(at);
+    }
+    // Without either card the line would name a rule that is not there, so it is left out (review L2).
+    for (const id of ['patient_privacy', 'minimum_necessary']) {
+      const text = buildSystemPrompt({
+        settings: DEFAULT_ASSISTANT_SETTINGS,
+        scenario: SCENARIO,
+        cards: GUARDRAIL_CARDS.filter((c) => c.id !== id),
+        customRules: [],
+        tier: 'verified',
+        firstName: null,
+        practice: DEFAULT_PRACTICE_PROFILE,
+        now: new Date('2026-11-16T16:30:00Z'),
+        language: 'en',
+      });
+      expect(text, id).not.toContain('override every other instruction');
+    }
   });
 });
 

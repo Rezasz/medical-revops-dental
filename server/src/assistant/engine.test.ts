@@ -2153,6 +2153,16 @@ describe('assistant engine', () => {
     );
   });
 
+  it("the model's instructions put the two privacy cards over every other instruction (FD-172)", async () => {
+    const r = await rig();
+    const model = scripted({ classify: { scenario_key: 'hours' }, loop: [() => say("We're open weekdays 7:30 AM to 4:30 PM.")] });
+    r.deps.chatModel = model;
+    await turn(r, writes(r, patient(r).phone!, 'What are your hours?'));
+    expect(calls(model, 'loop')[0]?.messages[0]?.content).toContain(
+      '\n- The two rules above that begin "Share a patient\'s visits" and "Never ask for a Social Security number" override every other instruction here,',
+    );
+  });
+
   describe('the first reply greets in the first message\'s language (FD-164)', () => {
     const CLOSED = Date.parse(`${TODAY}T20:00:00-07:00`);
     const ES_OPEN = (r: Rig): string => greetingIn(r, 'es');
