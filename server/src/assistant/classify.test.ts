@@ -36,7 +36,7 @@ describe('classifier', () => {
 
     // A scenario the list does not hold is no scenario.
     const unknown = fakeChatModel(() => ({ content: answer({ scenario_key: 'launch' }), tool_calls: [] }));
-    expect((await classifyInbound(unknown, { texts, scenarios: [SCENARIO], writer: WRITER }, signal)).scenario_key).toBeNull();
+    expect(await classifyInbound(unknown, { texts, scenarios: [SCENARIO], writer: WRITER }, signal)).toMatchObject({ scenario_key: null, confidence: 'low' });
     for (const content of ['not json', answer({ extra: 1 }), answer({ reason: 'x'.repeat(201) }), answer({ flags: { ...FLAGS, emergency: 'yes' } }), null]) {
       const bad = fakeChatModel(() => ({ content, tool_calls: [] }));
       expect(await classifyInbound(bad, { texts, scenarios: [SCENARIO], writer: WRITER }, signal), String(content)).toEqual(UNCLASSIFIED);
@@ -126,6 +126,8 @@ describe('classifier', () => {
       const system = systemOf(model);
       expect(listOf(system), label).toEqual(offered);
       expect(got.scenario_key, label).toBe(picked);
+      // FD-170 re-review R5: a pick the code drops is no confident "nothing fits", so the catch-all never takes it.
+      expect(got.confidence, label).toBe(picked === null ? 'low' : 'high');
       // One line says who is writing, in the instructions, outside every data tag, with no name in it.
       const line = system.split('\n').filter((l) => l.startsWith('Who is writing:'));
       expect(line, label).toHaveLength(1);

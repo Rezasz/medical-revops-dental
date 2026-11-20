@@ -166,7 +166,8 @@ export async function classifyInbound(
   const parsed = inboundSchema.safeParse(jsonOf(content));
   if (!parsed.success) return structuredClone(UNCLASSIFIED);
   const known = parsed.data.scenario_key !== null && scenarios.some((s) => s.key === parsed.data.scenario_key);
-  return { ...parsed.data, scenario_key: known ? parsed.data.scenario_key : null };
+  // A pick the code drops (not offered, or unknown) is unsure, never a confident "nothing fits" the catch-all takes.
+  return known || parsed.data.scenario_key === null ? parsed.data : { ...parsed.data, scenario_key: null, confidence: 'low' };
 }
 
 /** The patient's live visits as the practice's records have them, outside every data tag; none when the list is empty. */
