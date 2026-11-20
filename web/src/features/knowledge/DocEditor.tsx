@@ -2,7 +2,7 @@ import { KNOWLEDGE_BODY_MAX, KNOWLEDGE_SOURCE_NAME_MAX, KNOWLEDGE_TITLE_MAX, typ
 import { useEffect, useState, type ChangeEvent } from 'react';
 import { navigate } from '../../app/router';
 import { serverNow } from '../../lib/clock';
-import { errorMessage } from '../../lib/api';
+import { ApiError, errorMessage } from '../../lib/api';
 import { Button, Field, Notice, Segmented, Spinner, Toggle } from '../../ui';
 import { createDoc, deleteDoc, fetchDoc, markReviewed, updateDoc } from './api';
 import { checkFile, lastReadLabel, REVIEW_CHOICES, SOURCE_LABELS, statusOf } from './model';
@@ -32,6 +32,12 @@ const inputOf = (doc: KnowledgeDoc, body: string): KnowledgeInput => ({
  * One document: its fields, the passages it was split into, and for admins Save, Mark reviewed and Delete. `id` is a
  * document id, or "new" for an admin's empty editor. Staff see it read-only.
  */
+/** FD-171: the past chats' document is written from its answers, so a change or a delete is refused with where to go. */
+const docProblem = (err: unknown): string =>
+  err instanceof ApiError && err.code === 'past_chats_document'
+    ? 'This document is written from the answers under From past chats, on the Knowledge page. Edit or remove them there.'
+    : errorMessage(err);
+
 export function DocEditor({ id, admin }: { id: string; admin: boolean }) {
   const isNew = id === 'new';
   const docId = isNew ? null : Number(id);
@@ -82,7 +88,7 @@ export function DocEditor({ id, admin }: { id: string; admin: boolean }) {
     try {
       await fn();
     } catch (err) {
-      setError(errorMessage(err));
+      setError(docProblem(err));
     } finally {
       setBusy(false);
     }

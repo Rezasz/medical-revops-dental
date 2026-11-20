@@ -303,3 +303,54 @@
   font-size: 0.86rem;
   color: var(--text);
 }
+
+/* FD-171: answers from past chats */
+.kn-past {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 16px;
+}
+.kn-past__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.kn-past__head p {
+  margin: 4px 0 0;
+  max-width: 60ch;
+}
+.kn-past__sub {
+  margin: 8px 0 0;
+  font-size: 0.95rem;
+}
+.kn-past__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.kn-past__item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.kn-past__q {
+  margin: 0;
+  font-weight: 600;
+}
+.kn-past__a {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.kn-past__actions {
+  display: flex;
+  gap: 8px;
+}

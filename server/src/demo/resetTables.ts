@@ -51,6 +51,7 @@ export const RESET_TABLES: readonly string[] = [
   'visibility_sync',
   'survey_requests',
   'site_chat_starts',
+  'chat_answers',
 ];
 
 /**
@@ -110,4 +111,6 @@ export const RESET_SETTINGS: readonly string[] = [
   'ads_leads_cursor',
   'survey_cursor',
   'waitlist_fill_since',
+  // FD-171: the past chats' answers are cleared, so their document becomes an ordinary one
+  'past_chats_doc',
 ];

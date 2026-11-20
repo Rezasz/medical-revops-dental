@@ -59,3 +59,20 @@ export const REVIEW_CHOICES: readonly { value: '90' | '180' | '365'; label: stri
   { value: '180', label: '6 months' },
   { value: '365', label: '12 months' },
 ];
+
+/** FD-171: what a scan found, in one line. */
+export function scanLine(r: { read: number; suggested: number; more: boolean }): string {
+  if (r.read === 0) return 'No new staff replies to read.';
+  const replies = `${r.read} ${r.read === 1 ? 'reply' : 'replies'}`;
+  const found = r.suggested === 0 ? 'no answers worth keeping' : `${r.suggested} ${r.suggested === 1 ? 'answer' : 'answers'} to review`;
+  return `Read ${replies}: ${found}.${r.more ? ' More are waiting: read again.' : ''}`;
+}
+
+/** The server's refusals of an approval, in words. */
+export function pastChatProblem(code: string): string | null {
+  if (code === 'personal_details') return 'Take out anything about a person first: a name, a date, a phone number, an email or a long number.';
+  if (code === 'guardrail') return 'The assistant may not say this: no prices, amounts or diagnoses.';
+  if (code === 'link') return 'Take out the link: an answer cannot send patients to a website.';
+  if (code === 'knowledge_full') return 'Knowledge is full. Delete a document to make room.';
+  return null;
+}

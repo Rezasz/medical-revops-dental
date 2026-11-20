@@ -1076,7 +1076,8 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
     let gaveWay = false;
     if (screening && cls.confidence === 'high' && cls.scenario_key !== null && SCREENING_GIVES_WAY.has(cls.scenario_key)) {
       // The pick gives way: placed as if the classifier had placed nothing, so the screening's hint places the turn.
-      placing = { ...cls, scenario_key: null };
+      // Unsure, too: a pick that gave way is no confident "nothing fits" for the catch-all (FD-170).
+      placing = { ...cls, scenario_key: null, confidence: 'low' };
       gaveWay = true;
       if (!aside) aside = await screeningClinical(t, cls);
     }
@@ -1088,7 +1089,7 @@ export function createAssistantEngine(deps: AppDeps, opts: { turnTimeoutMs?: num
     if (!gaveWay && cls.confidence === 'high' && cls.scenario_key === RESCHEDULE && t.c.patient_id !== null && nextVisitOf(deps.db, t.c.patient_id, localParts(now(), PRACTICE_TIME_ZONE).date) === null) {
       const booking = hints.filter((h) => scenarios.some((s) => s.key === h.scenario_key && s.completes_with === 'book_slot'));
       if (booking.length > 0) {
-        placing = { ...cls, scenario_key: null };
+        placing = { ...cls, scenario_key: null, confidence: 'low' };
         hints = booking;
       }
     }

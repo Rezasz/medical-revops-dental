@@ -334,7 +334,7 @@ describe('audit', () => {
 describe('DELETE /api/scenarios/:key', () => {
   it('a reserved or used scenario cannot be deleted; a fresh one can', async () => {
     const r = await rig();
-    expect(RESERVED_SCENARIO_KEYS).toEqual(['cancellation_fill']);
+    expect(RESERVED_SCENARIO_KEYS).toEqual(['cancellation_fill', 'anything_else']);
     expect(stored(r, 'cancellation_fill')).not.toBeNull();
     const reserved = await call(r, 'DELETE', '/api/scenarios/cancellation_fill', r.admin.cookie);
     expect(reserved.statusCode).toBe(409);

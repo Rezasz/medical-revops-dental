@@ -2,7 +2,7 @@
 // and the scenario of a conversation have no earlier function, so they are counted here; the rest read the functions that
 // count them (callStats, workflowSummary, the daily reports, FD-49's funnel).
 
-import { PRACTICE_TIME_ZONE, type TreatmentListBody } from '../../contracts.js';
+import { CATCH_ALL_SCENARIO, PRACTICE_TIME_ZONE, type TreatmentListBody } from '../../contracts.js';
 import { callStats } from '../../calls/read.js';
 import type { Db } from '../../db/core.js';
 import { latestReport } from '../../dailyReports/store.js';
@@ -21,9 +21,11 @@ const NEW_PATIENT_SCENARIO = 'new_patient_intake';
 const NEW_PATIENT_BOOKING_DAYS = 14;
 const EMERGENCY_BOOKING_DAYS = 2;
 
-// An episode's first assistant turn that named a scenario. The turns are read from the conversations' first start on.
+// An episode's first assistant turn that named a scenario other than the catch-all (FD-170), which answers greetings
+// and the like before the scenario the episode is about. The turns are read from the conversations' first start on.
 const TURNS_SQL = `SELECT conversation_id, started_at, scenario_key FROM assistant_turns
-   WHERE conversation_id IN (SELECT value FROM json_each(?)) AND scenario_key IS NOT NULL AND started_at >= ? ORDER BY id`;
+   WHERE conversation_id IN (SELECT value FROM json_each(?)) AND scenario_key IS NOT NULL AND scenario_key <> '${CATCH_ALL_SCENARIO}'
+     AND started_at >= ? ORDER BY id`;
 // A booked visit, not a move: FD-31's `rescheduled` flag is false.
 const BOOKINGS_SQL = `SELECT conversation_id, at FROM conversation_events
    WHERE conversation_id IN (SELECT value FROM json_each(?)) AND type = 'visit_booked' AND at >= ? AND json_extract(detail, '$.rescheduled') = 0

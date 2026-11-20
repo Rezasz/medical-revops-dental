@@ -78,6 +78,10 @@ describe('patient KPIs', () => {
     const n8 = start('2026-11-12', '09:00');
     turn(n8, 'new_patient_intake', '2026-11-12', '09:01');
     booked(n8, '2026-11-13', '13:00'); // an hour after now
+    const n9 = start('2026-10-27', '09:00');
+    turn(n9, 'anything_else', '2026-10-27', '09:01'); // FD-170: the catch-all answered the greeting; the intake came next
+    turn(n9, 'new_patient_intake', '2026-10-27', '09:02');
+    booked(n9, '2026-10-28', '10:00');
 
     // emergencies: a hand-off by the emergency card, or the screening scenario first
     const e1 = start('2026-10-27', '10:00');
@@ -115,10 +119,10 @@ describe('patient KPIs', () => {
     call(5, 'booked', '2026-11-04');
 
     const r = parseReportRange({ range: '30d' }, '2026-11-13')!;
-    // 7 new-patient conversations (n1 to n6 and n8), 2 booked within 14 days
+    // 8 new-patient conversations (n1 to n6, n8 and n9), 3 booked within 14 days
     const np = await newPatientConversion.compute(deps, r, NOW, signal);
-    expect(np).toMatchObject({ state: 'ok', unit: 'pct', numerator: 2, denominator: 7, previous: null });
-    expect(np.state === 'ok' && np.value).toBeCloseTo(28.5714, 3);
+    expect(np).toMatchObject({ state: 'ok', unit: 'pct', numerator: 3, denominator: 8, previous: null });
+    expect(np.state === 'ok' && np.value).toBeCloseTo(37.5, 3);
     // 5 emergencies (e1 to e4 and e6), 2 booked within 2 days, and the urgent calls beside them as a count
     const em = await emergencyConversion.compute(deps, r, NOW, signal);
     expect(em).toMatchObject({ state: 'ok', unit: 'pct', value: 40, numerator: 2, denominator: 5, parts: [{ label: 'Urgent calls', value: 3, unit: 'count' }] });

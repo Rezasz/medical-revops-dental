@@ -11,6 +11,7 @@ import { KNOWLEDGE_QUERY_MAX, type Passage } from '../contracts/knowledge.js';
 import type { AppDeps } from '../deps.js';
 import { intParam, requireAdmin, requireUser, sendError } from '../http.js';
 import { realNowMs } from '../lib/clock.js';
+import { pastChatsDocId } from './pastChats.js';
 import { createDoc, deleteDoc, docSource, getDoc, knowledgeInput, listDocs, markReviewed, searchKnowledge, updateDoc } from './store.js';
 
 const searchBody = z.strictObject({ q: z.string().max(KNOWLEDGE_QUERY_MAX) });
@@ -87,6 +88,8 @@ export async function knowledgeRoutes(app: FastifyInstance, deps: AppDeps): Prom
     const done = write(() => {
       // The site's documents follow its published pages (FD-67): edited on the page, never here.
       if (docSource(db, id) === 'website') return 'website' as const;
+      // FD-171: the past chats' answers are written from the approved answers, and edited there.
+      if (pastChatsDocId(db) === id) return 'past_chats' as const;
       const r = updateDoc(db, id, body.data);
       if (r !== 'full' && r !== 'not_found' && r.fields.length > 0) {
         recordAudit(db, { actor: auditActorOf(req.user), action: 'knowledge.update', target: { kind: 'knowledge', id }, detail: { fields: r.fields.join(',') } });
@@ -96,6 +99,7 @@ export async function knowledgeRoutes(app: FastifyInstance, deps: AppDeps): Prom
     if (done === 'not_found') return sendError(reply, 404, 'not_found');
     if (done === 'full') return sendError(reply, 409, 'knowledge_full');
     if (done === 'website') return sendError(reply, 409, 'website_document');
+    if (done === 'past_chats') return sendError(reply, 409, 'past_chats_document');
     logged('PUT /api/knowledge/:id', 200, started, { doc_id: id });
     return { doc: done.doc };
   });
@@ -123,11 +127,13 @@ export async function knowledgeRoutes(app: FastifyInstance, deps: AppDeps): Prom
       id !== null &&
       write(() => {
         if (docSource(db, id) === 'website') return 'website' as const;
+        if (pastChatsDocId(db) === id) return 'past_chats' as const;
         const gone = deleteDoc(db, id);
         if (gone) recordAudit(db, { actor: auditActorOf(req.user), action: 'knowledge.delete', target: { kind: 'knowledge', id } });
         return gone;
       });
     if (deleted === 'website') return sendError(reply, 409, 'website_document');
+    if (deleted === 'past_chats') return sendError(reply, 409, 'past_chats_document');
     if (!deleted) return sendError(reply, 404, 'not_found');
     logged('DELETE /api/knowledge/:id', 200, started, { doc_id: id });
     return { ok: true as const };

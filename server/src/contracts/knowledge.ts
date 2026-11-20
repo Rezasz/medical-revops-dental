@@ -49,6 +49,21 @@ export const KNOWLEDGE_CHARS_MAX = 2_000_000;
 export const KNOWLEDGE_FILE_MAX_BYTES = 200 * 1024;
 export const KNOWLEDGE_QUERY_MAX = 200;
 
+/**
+ * FD-171: a question and answer learned from a past chat. `suggested` waits for a staff member; `approved` is in the
+ * "Answers from past chats" document the assistant searches. conversation_id: the chat it came from.
+ */
+export interface PastChatAnswer {
+  id: number;
+  conversation_id: number;
+  state: 'suggested' | 'approved';
+  question: string;
+  answer: string;
+  decided_at: IsoTime | null;
+}
+export const PAST_CHAT_QUESTION_MAX = 300;
+export const PAST_CHAT_ANSWER_MAX = 1000;
+
 export interface KnowledgeApi {
   'GET /api/knowledge': { res: { docs: KnowledgeDoc[] } };
   'GET /api/knowledge/:id': {
@@ -60,6 +75,14 @@ export interface KnowledgeApi {
   'POST /api/knowledge/:id/reviewed': { params: { id: string }; res: { doc: KnowledgeDoc } };
   'DELETE /api/knowledge/:id': { params: { id: string }; res: { ok: true } };
   'POST /api/knowledge/search': { body: { q: string }; res: { passages: Passage[] } };
+  /** ready: a model is set up for the scan; doc_id: the approved answers' document, null before the first */
+  'GET /api/knowledge/past-chats': { res: { suggested: PastChatAnswer[]; approved: PastChatAnswer[]; ready: boolean; doc_id: number | null } };
+  /** 409 `no_model` or `scan_running`; 502 `model_error` when the model fails or the scan's 2 minutes run out, the replies read before it kept */
+  'POST /api/knowledge/past-chats/scan': { res: { read: number; suggested: number; skipped: number; more: boolean } };
+  /** approve a suggestion, or edit an approved answer; 400 `personal_details`, `link` or `guardrail`; 409 `knowledge_full` */
+  'PUT /api/knowledge/past-chats/:id': { params: { id: string }; body: { question: string; answer: string }; res: { answer: PastChatAnswer } };
+  /** dismiss a suggestion, or take an approved answer out */
+  'DELETE /api/knowledge/past-chats/:id': { params: { id: string }; res: { ok: true } };
 }
 
 export const KNOWLEDGE_ROUTES = [
@@ -70,4 +93,8 @@ export const KNOWLEDGE_ROUTES = [
   'POST /api/knowledge/:id/reviewed',
   'DELETE /api/knowledge/:id',
   'POST /api/knowledge/search',
+  'GET /api/knowledge/past-chats',
+  'POST /api/knowledge/past-chats/scan',
+  'PUT /api/knowledge/past-chats/:id',
+  'DELETE /api/knowledge/past-chats/:id',
 ] as const satisfies readonly (keyof KnowledgeApi)[];

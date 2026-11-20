@@ -196,6 +196,9 @@ describe('listLine', () => {
     expect(listLine(item({ actions: ['a'], runs_this_week: 1 }))).toBe('1 action · 1 run this week');
     expect(listLine(item({ actions: [], runs_this_week: 0 }))).toBe('0 actions · 0 runs this week');
     expect(listLine(item({ enabled: false }))).toBe('Off');
+    // FD-170: the catch-all says what it is; switched off, unplaced messages are front office drafts again.
+    expect(listLine(item({ key: 'anything_else', actions: ['a', 'b'], runs_this_week: 5 }))).toBe('Catch-all · 2 actions · 5 runs this week');
+    expect(listLine(item({ key: 'anything_else', enabled: false }))).toBe('Off · unplaced messages become drafts');
   });
 });
 

@@ -6,7 +6,7 @@
 // a log line.
 
 import { z } from 'zod';
-import type { ChatModel, IdentityTier, Scenario } from '../contracts.js';
+import { CATCH_ALL_SCENARIO, type ChatModel, type IdentityTier, type Scenario } from '../contracts.js';
 import { wrapData } from './wrap.js';
 
 export interface Classification {
@@ -100,10 +100,12 @@ function jsonOf(content: string | null): unknown {
 
 /**
  * The scenarios the classifier may pick from. A verified writer with a linked patient is a patient of the practice, so
- * new-patient intake is left out in code: a pick of it then reads as no scenario, whatever the model answers.
+ * new-patient intake is left out in code: a pick of it then reads as no scenario, whatever the model answers. The
+ * catch-all (FD-170) is never offered: it takes what no pick places, so it never competes with a real scenario.
  */
 function offeredTo(scenarios: readonly Scenario[], writer: Writer | undefined): readonly Scenario[] {
-  return writer?.tier === 'verified' && writer.linked ? scenarios.filter((s) => s.key !== NEW_PATIENT_INTAKE) : scenarios;
+  const sortable = scenarios.filter((s) => s.key !== CATCH_ALL_SCENARIO);
+  return writer?.tier === 'verified' && writer.linked ? sortable.filter((s) => s.key !== NEW_PATIENT_INTAKE) : sortable;
 }
 
 /** One line from the practice's records, outside every data tag: the tier and whether a record is linked, no name. */
@@ -164,7 +166,8 @@ export async function classifyInbound(
   const parsed = inboundSchema.safeParse(jsonOf(content));
   if (!parsed.success) return structuredClone(UNCLASSIFIED);
   const known = parsed.data.scenario_key !== null && scenarios.some((s) => s.key === parsed.data.scenario_key);
-  return { ...parsed.data, scenario_key: known ? parsed.data.scenario_key : null };
+  // A pick the code drops (not offered, or unknown) is unsure, never a confident "nothing fits" the catch-all takes.
+  return known || parsed.data.scenario_key === null ? parsed.data : { ...parsed.data, scenario_key: null, confidence: 'low' };
 }
 
 /** The patient's live visits as the practice's records have them, outside every data tag; none when the list is empty. */

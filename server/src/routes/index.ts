@@ -19,6 +19,7 @@ import { callbackRoutes } from '../callbacks/routes.js';
 import { todayRoutes } from '../today/routes.js';
 import { suiteRoutes } from '../suites/routes.js';
 import { knowledgeRoutes } from '../knowledge/routes.js';
+import { pastChatRoutes } from '../knowledge/pastChatRoutes.js';
 import { routingRoutes } from '../routing/routes.js';
 import { guardrailRoutes } from '../assistant/guardrails/routes.js';
 import { workflowRoutes } from './workflows.js';
@@ -82,6 +83,7 @@ export const ROUTE_MODULES: readonly RouteModule[] = [
   callbackRoutes,
   todayRoutes,
   suiteRoutes,
+  pastChatRoutes,
   knowledgeRoutes,
   routingRoutes,
   guardrailRoutes,

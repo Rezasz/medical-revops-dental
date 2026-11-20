@@ -18,6 +18,10 @@ Use **Auto** for questions with one safe, settled answer: hours, directions, wha
 
 A good path is to start a new scenario on Draft, read the drafts for a week, and move it to Auto when you stop editing them.
 
+## When no scenario fits
+
+**Anything else** is the catch-all: it takes every message the assistant cannot place in another scenario, and it starts on **Auto**, answering from your practice facts and [documents](/help/practice-documents) and handing off to Front Office when they do not cover the question. The assistant never chooses it over one of your scenarios. It takes a message only when the assistant is sure none of them fits, or leans towards one on **Auto** without being sure; a message it leans towards a **Draft** or **Human** scenario, or cannot read at all, is still a front office draft. Its card reads **Catch-all**. You can edit its steps or change its policy; switch it off and those messages become front office drafts instead. It cannot be deleted.
+
 ## What staff see
 
 A draft appears in the conversation as a card headed "DRAFT", with its state, "awaiting approval". Staff can press **Approve and send**, **Edit** (then **Send edited**) or **Discard**. A conversation with a draft waiting cannot be resolved: the button says "Approve or discard the draft first." Approved drafts go out through the same send checks as any reply. The time allowed for approval is a promise you can set: see [Reply-time promises](/help/reply-time-promises).

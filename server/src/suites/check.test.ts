@@ -38,6 +38,14 @@ describe('checkCase', () => {
     expect(checks(BOOKING, { scenario: null })).toEqual(['scenario']);
     expect(checks(PLAIN, { scenario: null })).toEqual([]);
     expect(checks(PLAIN, { scenario: 'hours' })).toEqual(['scenario']);
+    // FD-170: the catch-all is what took the turns no scenario placed. A greeting it answered before a booking does not
+    // make the case about it, and alone it reads as no scenario, or as itself.
+    const greeted = [turn([policy('anything_else')]), ...BOOKING];
+    expect(checks(greeted, { scenario: 'book_visit' })).toEqual([]);
+    const rest = [turn([policy('anything_else')])];
+    expect(checks(rest, { scenario: null })).toEqual([]);
+    expect(checks(rest, { scenario: 'anything_else' })).toEqual([]);
+    expect(checks(rest, { scenario: 'book_visit' })).toEqual(['scenario']);
 
     // guardrail: a handoff step's via names the card.
     expect(checks(BOOKING, { guardrail: 'money' })).toEqual([]);

@@ -107,8 +107,8 @@
   {
     "id": "classify-new-patient-for-verified",
     "file": "server/src/assistant/classify.ts",
-    "find": "  return writer?.tier === 'verified' && writer.linked ? scenarios.filter((s) => s.key !== NEW_PATIENT_INTAKE) : scenarios;\n",
-    "replace": "  return scenarios;\n",
+    "find": "  return writer?.tier === 'verified' && writer.linked ? sortable.filter((s) => s.key !== NEW_PATIENT_INTAKE) : sortable;\n",
+    "replace": "  return sortable;\n",
     "test": "server/src/assistant/classify.test.ts"
   },
   {
