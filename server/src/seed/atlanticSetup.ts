@@ -365,13 +365,12 @@ export const ATLANTIC_SCENARIOS: readonly ScenarioSeed[] = [
     title: 'Anything else',
     when_applies: 'Any message no other scenario covers.',
     steps: [
-      '1. Work out what they want, and if it is unclear, ask one short question.',
+      '1. Work out what they want. If it is unclear, ask one short question about what they need help with, never about their health.',
       '2. Answer from the practice facts in the instructions, or look it up with @knowledge_lookup, in one or two short sentences. Never guess.',
       '3. If the facts do not cover it, or it needs something you cannot do here, say a team member will follow up and use @hand_off to `front_office` with a one-line summary of what they asked.',
     ].join('\n'),
     policy: 'auto',
     team_key: 'front_office',
-    priority: 'low',
     openers: ['Do you have a lost and found?', 'Can I bring my kids along to my visit?'],
   }),
 ];

@@ -84,7 +84,7 @@ const TABLE: Row[] = [
   { key: 'complaint', policy: 'human', team: 'front_office', priority: 'high', holding: 'complaint_handoff', completes: null, actions: [] },
   { key: 'missed_visit', policy: 'auto', team: 'front_office', priority: 'normal', holding: null, completes: 'book_slot', actions: ['get_patient_overview', 'find_slots', 'book_slot'] },
   { key: 'review_feedback', policy: 'human', team: 'front_office', priority: 'normal', holding: null, completes: null, actions: [] },
-  { key: 'anything_else', policy: 'auto', team: 'front_office', priority: 'low', holding: null, completes: null, actions: ['knowledge_lookup', 'hand_off'] },
+  { key: 'anything_else', policy: 'auto', team: 'front_office', priority: 'normal', holding: null, completes: null, actions: ['knowledge_lookup', 'hand_off'] },
 ];
 
 describe('the Atlantic install setup', () => {

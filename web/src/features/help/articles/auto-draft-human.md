@@ -20,7 +20,7 @@ A good path is to start a new scenario on Draft, read the drafts for a week, and
 
 ## When no scenario fits
 
-**Anything else** is the catch-all: it takes every message the assistant cannot place in another scenario, and it starts on **Auto**, answering from your practice facts and [documents](/help/practice-documents) and handing off to Front Office when they do not cover the question. The assistant never chooses it over one of your scenarios, so a message about booking still goes to booking. Its card reads **Catch-all**. You can edit its steps or change its policy; switch it off and those messages become front office drafts instead. It cannot be deleted.
+**Anything else** is the catch-all: it takes every message the assistant cannot place in another scenario, and it starts on **Auto**, answering from your practice facts and [documents](/help/practice-documents) and handing off to Front Office when they do not cover the question. The assistant never chooses it over one of your scenarios. It takes a message only when the assistant is sure none of them fits, or leans towards one on **Auto** without being sure; a message it leans towards a **Draft** or **Human** scenario, or cannot read at all, is still a front office draft. Its card reads **Catch-all**. You can edit its steps or change its policy; switch it off and those messages become front office drafts instead. It cannot be deleted.
 
 ## What staff see
 

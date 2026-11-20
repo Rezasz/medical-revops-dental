@@ -10,6 +10,7 @@
 import type { GuardrailId } from '../assistant/guardrails/cards.js';
 import type { TurnOutcome, TurnStep } from './assistant.js';
 import type { IsoTime } from './common.js';
+import { CATCH_ALL_SCENARIO } from './scenarios.js';
 import type { ModelChoice, ModelOption } from './llm.js';
 import type { PlaygroundChannel } from './playground.js';
 
@@ -179,16 +180,19 @@ const detailOf = (s: TurnStep): Record<string, unknown> | null => (typeof s.deta
 /**
  * The placed scenario: the first non-null `scenario_key` of a `policy` step across the turns, in order (what the
  * Playground's trace shows). Not the `classified` step's key: that is the classifier's raw pick, which placing drops
- * when its confidence is not high and which misses a hint. Null when no turn placed one.
+ * when its confidence is not high and which misses a hint. Null when no turn placed one. The catch-all (FD-170) took
+ * the turns nothing else placed, such as a greeting, so it is the case's scenario only when no other was placed.
  */
 export function scenarioOfTurns(turns: readonly ReadTurn[]): string | null {
+  let rest: string | null = null;
   for (const t of turns) {
     for (const s of t.steps) {
       const key = s.kind === 'policy' ? detailOf(s)?.scenario_key : undefined;
-      if (typeof key === 'string') return key;
+      if (key === CATCH_ALL_SCENARIO) rest = key;
+      else if (typeof key === 'string') return key;
     }
   }
-  return null;
+  return rest;
 }
 
 /** The cards that fired, in order, distinct: each `handoff` step whose `via` is `card:<id>`. */

@@ -1567,6 +1567,33 @@ describe('assistant engine', () => {
     expect(sorting).not.toContain(CATCH_ALL_SCENARIO);
   });
 
+  it('the catch-all never takes an unsure lean towards a draft scenario, a failed classifier, or anything once switched off (FD-170 F1, F8)', async () => {
+    const r = await rig();
+    const rest = ScenarioInput.parse({
+      key: CATCH_ALL_SCENARIO,
+      title: 'Anything else',
+      when_applies: 'Anything no other scenario covers.',
+      steps: '1. Answer with @knowledge_lookup.',
+      policy: 'auto',
+      team_key: 'front_office',
+    });
+    upsertScenario(r.db, rest);
+    const placed = (t: TurnResult) => t.steps.find((s) => s.kind === 'policy')?.detail;
+    const draft = { policy: 'draft', scenario_key: null, via: 'no_scenario' };
+    const ask = async (classify: Script['classify']) => {
+      r.deps.chatModel = scripted({ classify, loop: [() => say('A team member will follow up.')] });
+      const p = patient(r);
+      return turn(r, writes(r, p.phone!, 'about my visit'));
+    };
+    const lean = await ask({ scenario_key: 'move_visit', confidence: 'low' });
+    expect([lean.outcome, placed(lean)]).toEqual(['drafted', draft]);
+    const failed = await ask('error');
+    expect([failed.outcome, placed(failed)]).toEqual(['drafted', draft]);
+    upsertScenario(r.db, { ...rest, enabled: false });
+    const off = await ask({ scenario_key: null, confidence: 'high' });
+    expect([off.outcome, placed(off)]).toEqual(['drafted', draft]);
+  });
+
   it("a reply the classifier cannot place runs the scenario a turn hint names, and its actions carry the hint's via; with no hint it is a front office draft", async () => {
     const r = await rig();
     r.deps.turnHints = [
