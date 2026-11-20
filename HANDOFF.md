@@ -1,11 +1,11 @@
 ---
 status: active
-phase: Live demo · guardrails editable and locked (live); catch-all and past-chats learning merged, not deployed
-next: push and deploy FD-170 and FD-171 on the user's word; WhatsApp QR re-link
-tests: server 3423 | 3 todo · web 1084 · flows 20 (FD-171 merged, 2026-11-20 04:33)
+phase: Live demo · catch-all and past-chats learning live; privacy-cards precedence merged, not deployed
+next: push and deploy FD-172 on the user's word; WhatsApp QR re-link
+tests: server 3425 | 3 todo · web 1084 · flows 20 (FD-172 merged, 2026-11-20 18:43)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://medrev.qualibot.pro
-updated: 2026-11-20 04:34 +04
+updated: 2026-11-20 18:43 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -23,10 +23,11 @@ file's history: `docs/handoff-archive.md`.
 Prima's live app. Push to `origin` and deploy only on the user's go.**
 
 ## Current state
-- **2026-11-20 18:06 in flight:** FD-170+171 live (`7138702`, deployment `S9ebnPBobLzUTwos_wnfF` 14:39, health 200, Anything else
-  on/auto/front_office, From past chats answering). FD-172 committed on `fd-172-privacy-wins`; full gate (scratchpad
-  gate172.log) and its final review (general-purpose opus, high → `.agents/FD-172/review.md`) running. Next: 1) fix
-  findings; 2) merge to main; 3) ask before pushing and deploying FD-172.
+- **2026-11-20 18:43:** FD-170+171 live (`7138702`, deployment `S9ebnPBobLzUTwos_wnfF` 14:39, health 200). FD-172 merged to main,
+  not pushed: one fixed prompt line saying the Patient privacy and Only what's needed cards override every other
+  instruction (never the 911 message or a hand-off). Review `.agents/FD-172/review.md` (changes required: M1, M2,
+  L1-L4 fixed in `16601e0`; P1 and P3 now caught by new tests). Next: push and deploy FD-172 on the user's word; when the
+  suites are next re-run on the live model, FD-172 changed the prompt (no fingerprint bump, as FD-129 and FD-162).
 - **2026-11-20 04:30.** Live runs `73a2a76` (FD-167..169: the HIPAA cards, editable guardrails, the two HIPAA cards'
   wording locked), Dokploy deployment `JJc9jUj6c0epZwlQ0IQRB` 03:27, health 200. FD-170 (catch-all "Anything else")
   and FD-171 (answers learned from past chats) are built, reviewed twice, fixed and merged to main (not pushed). Gate:
@@ -57,7 +58,7 @@ Every milestone of the plan (M0-M7) is merged and deployed; the list as it stood
 wording locked (FD-168, FD-169), live on 2026-11-20.
 
 ## What's next
-1. FD-170 and FD-171: push and deploy on the user's word (merged 2026-11-20 04:40).
+1. FD-172: push and deploy on the user's word.
 2. Re-run the test suites on the live model (real-model spend; ask first).
 3. The live re-check of LIVE-SIM's failed steps, on the user's word (`.agents/LIVE-SIM/report.md`).
 4. Before any real patient: BAAs with every processor, backups and a restore drill, encryption at rest, idle sign-out,
@@ -273,10 +274,10 @@ wording locked (FD-168, FD-169), live on 2026-11-20.
 | FD-169 | Lock the wording of the Patient privacy and Only what's needed cards | done | 2026-11-20 03:08 | 2026-11-20 03:26 |
 | FD-170 | Catch-all "Anything else" scenario: AI replies on its own when no other scenario fits | done | 2026-11-20 03:28 | 2026-11-20 04:34 |
 | FD-171 | Learn from all chats: staff-approved Q&As from past conversations as knowledge | done | 2026-11-20 03:37 | 2026-11-20 04:34 |
-| FD-172 | Fixed prompt line: Patient privacy and Only what's needed outrank every other instruction | review | 2026-11-20 14:40 | |
+| FD-172 | Fixed prompt line: Patient privacy and Only what's needed outrank every other instruction | done | 2026-11-20 14:40 | 2026-11-20 18:43 |
 
 ## Last commit
-Main's merge of FD-170 and FD-171, then this docs commit; not pushed. Live runs `73a2a76` (deployed 2026-11-20 03:27).
+Main's merge of FD-172, then this docs commit; not pushed. Live runs `7138702` (deployed 2026-11-20 14:39).
 Closed material is in `docs/handoff-archive.md`.
 
 ## Decisions
