@@ -11,7 +11,7 @@ import type { AppDeps } from '../deps.js';
 import { intParam, requireAdmin, sendError } from '../http.js';
 import { realNowMs } from '../lib/clock.js';
 import { cleanText } from './chunk.js';
-import { approveAnswer, dismissAnswer, listPastChatAnswers, pastChatsDocId, SCAN_DEADLINE_MS, ScanModelError, scanPastChats } from './pastChats.js';
+import { approveAnswer, dismissAnswer, listPastChatAnswers, pastChatsDocId, SCAN_DEADLINE_MS, ScanModelError, scanPastChats, type ScanTally } from './pastChats.js';
 
 const oneText = (max: number) =>
   z
@@ -57,21 +57,28 @@ export async function pastChatRoutes(app: FastifyInstance, deps: AppDeps): Promi
       if (!reply.raw.writableFinished) left.abort();
     };
     reply.raw.on('close', onClose);
-    let result;
+    const tally: ScanTally = { read: 0, suggested: 0, skipped: 0, more: false, sent: 0 };
+    let stopped = true;
     try {
-      result = await scanPastChats(db, deps.chatModel, AbortSignal.any([left.signal, AbortSignal.timeout(SCAN_DEADLINE_MS)]));
+      await scanPastChats(db, deps.chatModel, AbortSignal.any([left.signal, AbortSignal.timeout(SCAN_DEADLINE_MS)]), tally);
+      stopped = false;
     } catch (err) {
       if (!(err instanceof ScanModelError)) throw err;
       deps.log.warn({ route, err_class: err.message }, 'past_chats_model_error');
-      logged(route, 502, started);
+      logged(route, 502, started, { read: tally.read, sent: tally.sent });
       return sendError(reply, 502, 'model_error');
     } finally {
       scanning = false;
       reply.raw.off('close', onClose);
+      // Every scan is audited, one that stopped too: patients' text went to the model either way.
+      recordAudit(db, {
+        actor: auditActorOf(req.user),
+        action: 'knowledge.past_chats.scan',
+        detail: { read: tally.read, suggested: tally.suggested, sent: tally.sent, stopped },
+      });
     }
-    recordAudit(db, { actor: auditActorOf(req.user), action: 'knowledge.past_chats.scan', detail: { read: result.read, suggested: result.suggested } });
-    logged(route, 200, started, { read: result.read, suggested: result.suggested });
-    return result;
+    logged(route, 200, started, { read: tally.read, suggested: tally.suggested });
+    return { read: tally.read, suggested: tally.suggested, skipped: tally.skipped, more: tally.more };
   });
 
   app.put<IdParams>('/api/knowledge/past-chats/:id', admin, async (req, reply) => {

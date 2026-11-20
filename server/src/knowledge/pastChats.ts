@@ -40,11 +40,15 @@ const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/;
 const PHONE = /\+?\d[\d\s().-]{6,}\d/;
 const LONG_NUMBER = /\d{4,}/;
 const SLASH_DATE = /\b\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?\b/;
-// A day written out: "March 14", "14 March", "mar 3", in folded text.
-const MONTHS = '(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?';
-const WORD_DATE = new RegExp(`\\b${MONTHS}\\s+\\d{1,2}\\b|\\b\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONTHS}\\b`);
-// An approved answer reaches every patient: a link in one (a payment page, say) is refused, whoever wrote it.
-const LINK = /\bhttps?:\/\/|\bwww\.|\b[a-z0-9-]+\.(?:com|net|org|io|co|us|me|info|biz|app|link|ly|pay)\b/;
+// A day written out: "March 14", "14 March", "mar. 3", in folded text. A month's name or its short form, whole: "2
+// decades" or "1 separate form" is no date.
+const MONTHS =
+  '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\b\\.?';
+const WORD_DATE = new RegExp(`\\b${MONTHS}\\s+\\d{1,2}\\b|\\b\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?${MONTHS}`);
+// An approved answer reaches every patient: a link in one (a payment page, say) is refused, whoever wrote it. Any
+// name.ending with no space after the dot is a web address (a.m. and e.g. have one letter after it, Dr. Smith a
+// space), and so is one spelled out: "pay dot com", "pay(.)com", "pay[.]com".
+const LINK = /\bhttps?:\/\/|\bwww\.|\b[a-z0-9-]+\.[a-z]{2,24}\b|\b[a-z0-9-]+\s*(?:\(\.\)|\[\.\]|\(dot\)|\[dot\]|\s+dot\s+)\s*[a-z]{2,24}\b/;
 
 /** The words of a text as names compare: accents and apostrophes folded, a possessive's 's dropped, O'Brien as o and brien. */
 const words = (text: string): Set<string> => new Set(foldText(text).replace(/'s\b/g, '').match(/\p{L}+/gu) ?? []);
@@ -159,6 +163,11 @@ export interface ScanResult {
   more: boolean;
 }
 
+/** What a scan did, kept as it goes so a scan that stops part way still says it: `sent` counts the model calls made. */
+export interface ScanTally extends ScanResult {
+  sent: number;
+}
+
 /** The model failed, or the scan was stopped (its deadline, or the admin left): the replies read before it are kept. */
 export class ScanModelError extends Error {
   override name = 'ScanModelError';
@@ -169,11 +178,15 @@ export class ScanModelError extends Error {
  * does not parse, or that code refuses, is stored as skipped; a model error stops the scan, leaving that reply unread.
  * The counts are of rows this scan stored: a reply another scan stored first is not counted twice.
  */
-export async function scanPastChats(db: Db, model: ChatModel, signal?: AbortSignal): Promise<ScanResult> {
+export async function scanPastChats(
+  db: Db,
+  model: ChatModel,
+  signal?: AbortSignal,
+  result: ScanTally = { read: 0, suggested: 0, skipped: 0, more: false, sent: 0 },
+): Promise<ScanTally> {
   const batch = unread(db, SCAN_BATCH + 1);
-  const more = batch.length > SCAN_BATCH;
+  result.more = batch.length > SCAN_BATCH;
   const humanName = humanFirstName(getAssistantSettings(db));
-  const result: ScanResult = { read: 0, suggested: 0, skipped: 0, more };
   // A second scan racing this one may read the same reply while a model call is out: the unique message id keeps the first.
   const insert = db.prepare(
     `INSERT OR IGNORE INTO chat_answers (conversation_id, message_id, state, question, answer, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -182,6 +195,7 @@ export async function scanPastChats(db: Db, model: ChatModel, signal?: AbortSign
     let found: { question: string; answer: string } | null = null;
     if (x.asked.length > 0) {
       let res;
+      result.sent += 1;
       try {
         res = await model.complete({
           task: 'drafting',

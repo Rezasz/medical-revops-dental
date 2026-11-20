@@ -100,6 +100,14 @@ describe('refusalOf', () => {
     // Review H2: an answer every patient reads never sends them to a link.
     expect(refusalOf('Pay online at https://pay.example.net/x.', [], 'Dana')).toBe('link');
     expect(refusalOf('Pay at quickpay.com before your visit.', [], 'Dana')).toBe('link');
+    // Re-review R1: any web address, however it is spelled out.
+    for (const link of ['atlantic-pay.dental', 'quickpay.xyz', 'quickpay dot com', 'quickpay(.)com', 'quickpay[.]com']) {
+      expect(refusalOf(`Pay at ${link} first.`, [], 'Dana'), link).toBe('link');
+    }
+    // Re-review R3: a month is a month, not a word that starts like one; ordinary practice answers pass.
+    for (const ok of ['It has been 2 decades.', 'Fill in 1 separate form.', 'We have 3 junior hygienists.', 'Open Monday to Friday, 8 a.m. to 5 p.m.', 'Dr. Smith sees new patients.', 'Forms are at the desk, e.g. the history form.']) {
+      expect(refusalOf(ok, [], 'Dana'), ok).toBeNull();
+    }
   });
 
   it('tidy keeps a question to one line and an answer from starting a heading', () => {
@@ -144,8 +152,8 @@ describe('POST /api/knowledge/past-chats/scan', () => {
     expect((await call(s, s.admin, 'POST', '/api/knowledge/past-chats/scan')).json()).toEqual({ read: 0, suggested: 0, skipped: 0, more: false });
     expect(s.model.requests).toHaveLength(3);
     expect(audits(s).map((a) => [a.action, a.detail])).toEqual([
-      ['knowledge.past_chats.scan', JSON.stringify({ read: 3, suggested: 1 })],
-      ['knowledge.past_chats.scan', JSON.stringify({ read: 0, suggested: 0 })],
+      ['knowledge.past_chats.scan', JSON.stringify({ read: 3, suggested: 1, sent: 3, stopped: false })],
+      ['knowledge.past_chats.scan', JSON.stringify({ read: 0, suggested: 0, sent: 0, stopped: false })],
     ]);
     expect(log.text()).not.toContain(MARK);
     expect(log.text()).not.toContain('parking');
@@ -196,10 +204,18 @@ describe('POST /api/knowledge/past-chats/scan', () => {
     s.model.keyed = false;
     expect((await call(s, s.admin, 'POST', '/api/knowledge/past-chats/scan')).json()).toMatchObject({ error: 'no_model' });
     s.model.keyed = true;
+    exchange(s, 'Parking?', 'Free parking behind the building.');
     const res = await call(s, s.admin, 'POST', '/api/knowledge/past-chats/scan');
     expect(res.statusCode).toBe(502);
     expect(res.json()).toMatchObject({ error: 'model_error' });
-    expect(states(s)).toEqual([]);
+    // Newest first: the parking reply was read, then the broken one stopped the scan and stays unread.
+    expect(states(s)).toEqual(['skipped']);
+    // Re-review R2: a scan that stops still says what went to the model; R6: the model was handed the scan's signal.
+    expect(audits(s).map((a) => a.detail)).toEqual([JSON.stringify({ read: 1, suggested: 0, sent: 2, stopped: true })]);
+    expect(s.model.requests.every((r) => r.signal instanceof AbortSignal)).toBe(true);
+    // R6: the lock is let go after a 502.
+    s.t.deps.chatModel = fakeChatModel(() => ({ content: '{"skip": true}', tool_calls: [] }));
+    expect((await call(s, s.admin, 'POST', '/api/knowledge/past-chats/scan')).json()).toEqual({ read: 1, suggested: 0, skipped: 1, more: false });
   });
 
   it('two scans at once read each reply once', async () => {
@@ -251,7 +267,7 @@ describe('approving and dismissing', () => {
     expect(s.t.db.prepare('SELECT count(*) FROM knowledge_docs WHERE id = ?').pluck().get(docId)).toBe(0);
     expect((await call(s, s.admin, 'DELETE', `/api/knowledge/past-chats/${id}`)).statusCode).toBe(404);
     expect(audits(s).map((a) => [a.action, a.target_kind, a.target_id, a.detail])).toEqual([
-      ['knowledge.past_chats.scan', null, null, JSON.stringify({ read: 1, suggested: 1 })],
+      ['knowledge.past_chats.scan', null, null, JSON.stringify({ read: 1, suggested: 1, sent: 1, stopped: false })],
       ['knowledge.past_chats.approve', 'chat_answer', String(id), '{}'],
       ['knowledge.past_chats.dismiss', 'chat_answer', String(id), '{}'],
     ]);
@@ -307,6 +323,24 @@ describe('approving and dismissing', () => {
     expect(listPastChatAnswers(s.t.db).suggested.map((x) => [x.id, x.answer])).toEqual([[id, 'Yes, behind the building.']]);
     expect(pastChatsDocId(s.t.db)).toBeNull();
     expect(audits(s).map((x) => x.action)).toEqual(['knowledge.past_chats.scan']);
+  });
+
+  it("the document holds to one document's size limit (re-review R6)", async () => {
+    const s = await setup({ 'behind the building': { question: 'Is there parking?', answer: 'Yes, behind the building.' } });
+    exchange(s, 'Where do I park?', 'There is free parking behind the building.');
+    const id = await suggested(s);
+    // Approved answers already near the limit: a conversation and reply for each, as the table requires.
+    const big = 'x'.repeat(990);
+    for (let i = 0; i < 101; i++) {
+      const reply = exchange(s, `Question ${i}?`, `Reply ${i}.`);
+      const conv = s.t.db.prepare('SELECT conversation_id FROM conversation_messages WHERE id = ?').pluck().get(reply) as number;
+      s.t.db
+        .prepare("INSERT INTO chat_answers (conversation_id, message_id, state, question, answer, decided_at, created_at, updated_at) VALUES (?, ?, 'approved', ?, ?, ?, ?, ?)")
+        .run(conv, reply, `Question ${i}?`, big, NOW, NOW, NOW);
+    }
+    const res = await call(s, s.admin, 'PUT', `/api/knowledge/past-chats/${id}`, { question: 'Is there parking?', answer: 'Yes.' });
+    expect(res.json()).toMatchObject({ error: 'knowledge_full' });
+    expect(listPastChatAnswers(s.t.db).suggested.map((x) => x.id)).toEqual([id]);
   });
 
   it("an approval is checked again: a staff member's wording with a number, the patient's or their household's names, a link or a price is refused", async () => {

@@ -62,7 +62,7 @@ export const AUDIT_ACTIONS = {
   'knowledge.update': ['fields'], // comma list of field names
   'knowledge.review': [],
   'knowledge.delete': [],
-  'knowledge.past_chats.scan': ['read', 'suggested'], // counts only
+  'knowledge.past_chats.scan': ['read', 'suggested', 'sent', 'stopped'], // counts only; sent: model calls; stopped: true when it ended early
   'knowledge.past_chats.approve': [], // target chat_answer:<id>
   'knowledge.past_chats.dismiss': [],
   'macro.create': [], // target macro:<id>; never the title, reply or actions
