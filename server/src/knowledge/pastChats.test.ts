@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { addCrmPatient, authCookie, buildTestApp, captureLogger, fakeChatModel, freezeClock, seedAgent, type CapturedLog, type FakeChatModel, type TestApp } from '../../test/helpers.js';
 import type { ChatRequest, PastChatAnswer } from '../contracts.js';
 import { openPatientConversation, recordInbound, recordOutbound } from '../conversations/core.js';
+import { clearDemoData } from '../demo/reset.js';
 import { listPastChatAnswers, pastChatsDocId, PAST_CHATS_TITLE, refusalOf, SCAN_BATCH, scanPastChats } from './pastChats.js';
 import { searchKnowledge } from './store.js';
 
@@ -206,6 +207,21 @@ describe('approving and dismissing', () => {
       ['knowledge.past_chats.approve', 'chat_answer', String(id), '{}'],
       ['knowledge.past_chats.dismiss', 'chat_answer', String(id), '{}'],
     ]);
+  });
+
+  it('a demo reset clears the answers with their chats; their document stays, as an ordinary one an admin can edit', async () => {
+    const s = await setup({ 'behind the building': { question: 'Is there parking?', answer: 'Yes, behind the building.' } });
+    exchange(s, 'Where do I park?', 'There is free parking behind the building.');
+    const id = await suggested(s);
+    await call(s, s.admin, 'PUT', `/api/knowledge/past-chats/${id}`, { question: 'Is there parking?', answer: 'Yes, behind the building.' });
+    const docId = pastChatsDocId(s.t.db);
+    expect(docId).not.toBeNull();
+
+    clearDemoData(s.t.db, { kind: 'staff', id: s.staffId }, { history: false });
+    expect(s.t.db.prepare('SELECT count(*) FROM chat_answers').pluck().get()).toBe(0);
+    expect(pastChatsDocId(s.t.db)).toBeNull();
+    const doc = { title: PAST_CHATS_TITLE, source: 'text', source_name: null, body: 'Parking is behind the building.', enabled: true, review_every_days: 180 };
+    expect((await call(s, s.admin, 'PUT', `/api/knowledge/${docId}`, doc)).statusCode).toBe(200);
   });
 
   it("an approval is checked again: a staff member's wording with a number, the patient's name or a price is refused", async () => {

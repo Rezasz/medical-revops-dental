@@ -3,13 +3,14 @@
 -- then refuses one that still carries a name, a number, an email or a guardrail hit. A suggestion counts only once a
 -- staff member approves it (edited or not): the approved ones are rebuilt into one knowledge document the assistant
 -- searches. Each reply is read once: a reply the model passed over, or code refused, is stored as 'skipped' with no
--- text, so no scan reads it again. A demo reset keeps the answers, as practice knowledge, and drops only their link to
--- the chat they came from. Questions and answers never reach the logs or an audit detail.
+-- text, so no scan reads it again. A demo reset clears them with the chats they came from, and forgets which document
+-- they wrote: that document stays, as an ordinary one an admin can edit or delete. Questions and answers never reach the
+-- logs or an audit detail.
 CREATE TABLE chat_answers (
   id              INTEGER PRIMARY KEY AUTOINCREMENT,
-  conversation_id INTEGER REFERENCES conversations (id) ON DELETE SET NULL,
-  -- the staff reply the answer came from; NULL once a demo reset cleared it
-  message_id      INTEGER UNIQUE REFERENCES conversation_messages (id) ON DELETE SET NULL,
+  conversation_id INTEGER NOT NULL REFERENCES conversations (id) ON DELETE CASCADE,
+  -- the staff reply the answer came from
+  message_id      INTEGER NOT NULL UNIQUE REFERENCES conversation_messages (id) ON DELETE CASCADE,
   state           TEXT NOT NULL CHECK (state IN ('suggested', 'approved', 'dismissed', 'skipped')),
   question        TEXT NOT NULL,
   answer          TEXT NOT NULL,

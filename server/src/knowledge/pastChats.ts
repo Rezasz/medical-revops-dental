@@ -84,8 +84,7 @@ function unread(db: Db, limit: number): Exchange[] {
 }
 
 /** The words of the name on the conversation's patient record, if it has one. */
-function namesOf(db: Db, conversationId: number | null): string[] {
-  if (conversationId === null) return [];
+function namesOf(db: Db, conversationId: number): string[] {
   const p = db
     .prepare('SELECT p.first_name, p.last_name FROM conversations c JOIN crm_patients p ON p.id = c.patient_id WHERE c.id = ?')
     .get(conversationId) as { first_name: string; last_name: string } | undefined;
@@ -170,7 +169,7 @@ export async function scanPastChats(db: Db, model: ChatModel, signal?: AbortSign
 
 interface Row {
   id: number;
-  conversation_id: number | null;
+  conversation_id: number;
   state: 'suggested' | 'approved' | 'dismissed' | 'skipped';
   question: string;
   answer: string;

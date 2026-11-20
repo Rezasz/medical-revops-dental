@@ -51,12 +51,11 @@ export const KNOWLEDGE_QUERY_MAX = 200;
 
 /**
  * FD-171: a question and answer learned from a past chat. `suggested` waits for a staff member; `approved` is in the
- * "Answers from past chats" document the assistant searches. conversation_id: the chat it came from, null after a
- * demo reset.
+ * "Answers from past chats" document the assistant searches. conversation_id: the chat it came from.
  */
 export interface PastChatAnswer {
   id: number;
-  conversation_id: number | null;
+  conversation_id: number;
   state: 'suggested' | 'approved';
   question: string;
   answer: string;
