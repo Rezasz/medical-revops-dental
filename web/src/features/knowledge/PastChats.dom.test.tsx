@@ -45,6 +45,11 @@ describe('From past chats', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
     await screen.findByText(/^Not saved: Take out anything about a person first/);
     expect(screen.getByRole('textbox', { name: 'Question' })).toBeTruthy();
+    // Where it came from, so the admin can read the reply behind it; a link is refused with its own reason.
+    expect(screen.getByRole('link', { name: 'See the chat it came from' }).getAttribute('href')).toBe('/inbox/3');
+    vi.mocked(api.approvePastChat).mockRejectedValue(new ApiError(400, 'link'));
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    await screen.findByText('Not saved: Take out the link: an answer cannot send patients to a website.');
   });
 
   it('an approved answer is removed only after a confirm; with no model the scan is off', async () => {

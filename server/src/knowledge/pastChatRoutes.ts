@@ -11,7 +11,7 @@ import type { AppDeps } from '../deps.js';
 import { intParam, requireAdmin, sendError } from '../http.js';
 import { realNowMs } from '../lib/clock.js';
 import { cleanText } from './chunk.js';
-import { approveAnswer, dismissAnswer, listPastChatAnswers, pastChatsDocId, scanPastChats } from './pastChats.js';
+import { approveAnswer, dismissAnswer, listPastChatAnswers, pastChatsDocId, SCAN_DEADLINE_MS, ScanModelError, scanPastChats } from './pastChats.js';
 
 const oneText = (max: number) =>
   z
@@ -25,6 +25,8 @@ type IdParams = { Params: { id: string } };
 export async function pastChatRoutes(app: FastifyInstance, deps: AppDeps): Promise<void> {
   const { db } = deps;
   const admin = { preHandler: requireAdmin };
+  // One scan at a time: a second would send the same patients' text to the provider while the first is still reading.
+  let scanning = false;
   const logged = (route: string, status: number, started: number, extra: Record<string, number> = {}): void => {
     deps.log.info({ route, status, ms: Math.round(realNowMs() - started), ...extra }, 'past_chats');
   };
@@ -43,13 +45,29 @@ export async function pastChatRoutes(app: FastifyInstance, deps: AppDeps): Promi
       logged(route, 409, started);
       return sendError(reply, 409, 'no_model');
     }
+    if (scanning) {
+      logged(route, 409, started);
+      return sendError(reply, 409, 'scan_running');
+    }
+    scanning = true;
+    // The scan stops at its deadline, or when the admin's request goes away (a closed tab), keeping what it read.
+    // A request's own 'close' fires once its body is read; the response's fires before it is sent only when the client went.
+    const left = new AbortController();
+    const onClose = (): void => {
+      if (!reply.raw.writableFinished) left.abort();
+    };
+    reply.raw.on('close', onClose);
     let result;
     try {
-      result = await scanPastChats(db, deps.chatModel);
+      result = await scanPastChats(db, deps.chatModel, AbortSignal.any([left.signal, AbortSignal.timeout(SCAN_DEADLINE_MS)]));
     } catch (err) {
-      deps.log.warn({ route, err_class: err instanceof Error ? err.name : typeof err }, 'past_chats_model_error');
+      if (!(err instanceof ScanModelError)) throw err;
+      deps.log.warn({ route, err_class: err.message }, 'past_chats_model_error');
       logged(route, 502, started);
       return sendError(reply, 502, 'model_error');
+    } finally {
+      scanning = false;
+      reply.raw.off('close', onClose);
     }
     recordAudit(db, { actor: auditActorOf(req.user), action: 'knowledge.past_chats.scan', detail: { read: result.read, suggested: result.suggested } });
     logged(route, 200, started, { read: result.read, suggested: result.suggested });
@@ -83,9 +101,10 @@ export async function pastChatRoutes(app: FastifyInstance, deps: AppDeps): Promi
       return sendError(reply, 409, 'knowledge_full');
     }
     if (result === 'not_found') return sendError(reply, 404, 'not_found');
-    if (result === 'personal' || result === 'guardrail') {
+    if (result === 'personal' || result === 'link' || result === 'guardrail' || result === 'empty') {
       logged(route, 400, started, { answer_id: id });
-      return sendError(reply, 400, result === 'personal' ? 'personal_details' : 'guardrail');
+      const code = { personal: 'personal_details', link: 'link', guardrail: 'guardrail', empty: 'invalid_request' }[result];
+      return sendError(reply, 400, code);
     }
     logged(route, 200, started, { answer_id: id });
     return result;

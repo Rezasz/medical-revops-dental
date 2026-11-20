@@ -72,6 +72,7 @@ export function scanLine(r: { read: number; suggested: number; more: boolean }):
 export function pastChatProblem(code: string): string | null {
   if (code === 'personal_details') return 'Take out anything about a person first: a name, a date, a phone number, an email or a long number.';
   if (code === 'guardrail') return 'The assistant may not say this: no prices, amounts or diagnoses.';
+  if (code === 'link') return 'Take out the link: an answer cannot send patients to a website.';
   if (code === 'knowledge_full') return 'Knowledge is full. Delete a document to make room.';
   return null;
 }

@@ -77,9 +77,9 @@ export interface KnowledgeApi {
   'POST /api/knowledge/search': { body: { q: string }; res: { passages: Passage[] } };
   /** ready: a model is set up for the scan; doc_id: the approved answers' document, null before the first */
   'GET /api/knowledge/past-chats': { res: { suggested: PastChatAnswer[]; approved: PastChatAnswer[]; ready: boolean; doc_id: number | null } };
-  /** 409 `no_model`; 502 `model_error` when the model fails, the replies read before it kept */
+  /** 409 `no_model` or `scan_running`; 502 `model_error` when the model fails or the scan's 2 minutes run out, the replies read before it kept */
   'POST /api/knowledge/past-chats/scan': { res: { read: number; suggested: number; skipped: number; more: boolean } };
-  /** approve a suggestion, or edit an approved answer; 400 `personal_details` or `guardrail`; 409 `knowledge_full` */
+  /** approve a suggestion, or edit an approved answer; 400 `personal_details`, `link` or `guardrail`; 409 `knowledge_full` */
   'PUT /api/knowledge/past-chats/:id': { params: { id: string }; body: { question: string; answer: string }; res: { answer: PastChatAnswer } };
   /** dismiss a suggestion, or take an approved answer out */
   'DELETE /api/knowledge/past-chats/:id': { params: { id: string }; res: { ok: true } };

@@ -46,6 +46,9 @@ function AnswerCard({ a, onApprove, onDismiss }: { a: PastChatAnswer; onApprove:
           </p>
         </>
       )}
+      <Link to={`/inbox/${a.conversation_id}`} className="small">
+        See the chat it came from
+      </Link>
       {error && <Notice tone="error">Not saved: {error}</Notice>}
       <div className="kn-past__actions">
         {editing ? (
@@ -109,7 +112,7 @@ export function PastChats() {
       setFound(scanLine(await scanPastChats()));
       await load();
     } catch (err) {
-      setError(errorMessage(err));
+      setError(err instanceof ApiError && err.code === 'scan_running' ? 'Another read of past chats is running. Try again in a minute.' : errorMessage(err));
     } finally {
       setScanning(false);
     }
