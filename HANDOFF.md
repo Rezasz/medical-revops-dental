@@ -5,7 +5,7 @@ next: push and deploy FD-172 on the user's word; WhatsApp QR re-link
 tests: server 3425 | 3 todo · web 1084 · flows 20 (FD-172 merged, 2026-11-20 18:43)
 hosting: dokploy:medical-revops/medical-revops-hrltqo
 live: https://medrev.qualibot.pro
-updated: 2026-11-20 18:43 +04
+updated: 2026-12-10 21:47 +04
 ---
 
 # Medical RevOps (dental) — HANDOFF
@@ -23,6 +23,9 @@ file's history: `docs/handoff-archive.md`.
 Prima's live app. Push to `origin` and deploy only on the user's go.**
 
 ## Current state
+- **2026-12-10:** `scripts/windows/install-medrev.ps1` added (README › Deploy › Windows machine): a one-shot installer for a
+  demo on a plain Windows host (Docker Desktop, clone, generated `.env`, build, health wait; `-Domain` adds Caddy HTTPS).
+  Parsed in PowerShell 7 and its env key set checked with `docker compose config`; not yet run on a Windows machine.
 - **2026-11-20 18:43:** FD-170+171 live (`7138702`, deployment `S9ebnPBobLzUTwos_wnfF` 14:39, health 200). FD-172 merged to main,
   not pushed: one fixed prompt line saying the Patient privacy and Only what's needed cards override every other
   instruction (never the 911 message or a hand-off). Review `.agents/FD-172/review.md` (changes required: M1, M2,

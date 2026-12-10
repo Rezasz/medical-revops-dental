@@ -339,6 +339,14 @@ settings while off.
 Dentrix itself is reached through a connector (an MCP server): the mock is the stand-in until a real one is set
 up in Integrations.
 
+### Windows machine (demo install)
+`scripts/windows/install-medrev.ps1` sets up a plain Windows host end to end: WSL2, Docker Desktop and Git (with the
+reboot they need), the clone at `C:\apps\medical-revops-dental`, a `.env` with generated secrets (the owner password
+goes to `OWNER-LOGIN.txt` there), the build, and a health wait. Save the file and run it with PowerShell; running it
+again updates the clone and restarts the containers. Sign-in works on `localhost` or over HTTPS only (production mode
+sets Secure cookies): `-Domain app.example.com`, with DNS and ports 80/443 pointing at the machine, adds a Caddy proxy
+with Let's Encrypt. `OWNER-LOGIN.txt`, the Caddy files and `.env` are git-ignored.
+
 To check the image locally, with a filled `.env`: `docker compose up --build`, then `curl 127.0.0.1:3000/api/health`
 and `curl 127.0.0.1:4100/health`.
 

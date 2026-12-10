@@ -17,3 +17,8 @@ web/.vitest/
 
 # The brand kit (23 MB of source art) stays local; the app copies only the files it serves (FD-97).
 brand-kit/
+
+# Written by scripts/windows/install-medrev.ps1 on a Windows host: the owner password and the optional Caddy files.
+OWNER-LOGIN.txt
+Caddyfile
+docker-compose.caddy.yml
